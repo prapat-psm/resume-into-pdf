@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "critical", "must_fix", "nice_to_have", "edge_cases", "root_causes"],
+  "properties": {
+    "summary": { "type": "string" },
+    "critical": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "must_fix": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "nice_to_have": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "edge_cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scenario", "expected", "actual", "covered_by_test"],
+        "properties": {
+          "scenario": { "type": "string" },
+          "expected": { "type": "string" },
+          "actual": { "type": "string" },
+          "covered_by_test": { "type": "boolean" }
+        }
+      }
+    },
+    "root_causes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cause", "evidence", "solution"],
+        "properties": {
+          "cause": { "type": "string" },
+          "evidence": { "type": "string" },
+          "solution": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "line", "problem", "fix"],
+      "properties": {
+        "file": { "type": "string" },
+        "line": { "type": "integer" },
+        "problem": { "type": "string" },
+        "fix": { "type": "string" }
+      }
+    }
+  }
+}

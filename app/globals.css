@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+/* Tokens are explained in DESIGN.md. Change them there and here together. */
+:root {
+  --paper: #ffffff;
+  --desk: #e9eef4;
+  --ink: #18212f;
+  --pencil: #556173;
+  --rule: #c3ccd8;
+  --pen: #1f3fae;
+  --marker: #ffe24d;
+  --correction: #b0261c;
+
+  /* shadcn names */
+  --background: var(--desk);
+  --foreground: var(--ink);
+  --card: var(--paper);
+  --card-foreground: var(--ink);
+  --primary: var(--pen);
+  --primary-foreground: var(--paper);
+  --accent: var(--desk);
+  --accent-foreground: var(--ink);
+  --muted-foreground: var(--pencil);
+  --destructive: var(--correction);
+  --border: var(--rule);
+  --input: #7d899b;
+  --ring: var(--pen);
+  --radius: 0.25rem;
+}
+
+@theme inline {
+  --font-sans: var(--font-anuphan), sans-serif;
+  --color-marker: var(--marker);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    line-height: 1.65; /* Thai vowels and tone marks need the room */
+  }
+}
+
+/* The highlighter: the one decorative idea in the app, used only on matched keywords. */
+@utility marked {
+  color: var(--ink);
+  background: linear-gradient(to top, transparent 8%, var(--marker) 8% 86%, transparent 86%);
+  box-decoration-break: clone;
+  padding-inline: 0.2em;
+}

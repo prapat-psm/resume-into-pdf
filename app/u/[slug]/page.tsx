@@ -1,0 +1,53 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { keywordLabel } from "@/lib/keyword-label";
+import { groupByCategory } from "@/lib/keywords";
+import { profileStore } from "@/lib/profile-store";
+
+async function loadProfile(params: PageProps<"/u/[slug]">["params"]) {
+  const profile = await profileStore.get((await params).slug);
+  if (!profile) notFound();
+  return profile;
+}
+
+export async function generateMetadata({ params }: PageProps<"/u/[slug]">): Promise<Metadata> {
+  // A profile is shared by its link, not found through search.
+  return { title: (await loadProfile(params)).name, robots: { index: false } };
+}
+
+export default async function ProfilePage({ params }: PageProps<"/u/[slug]">) {
+  // The email stays on the server: only the name and the skills are public.
+  const { name, skills } = await loadProfile(params);
+
+  return (
+    <main className="mx-auto max-w-4xl px-5 py-10 md:py-20">
+      <article className="rounded-md border bg-card px-6 py-10 md:px-14 md:py-16">
+        <h1 className="text-4xl leading-tight font-semibold break-words md:text-6xl md:leading-tight">{name}</h1>
+        {skills.length === 0 && <p className="mt-6 text-muted-foreground">ยังไม่ได้ระบุทักษะ</p>}
+        <dl className="mt-12 grid gap-8">
+          {groupByCategory(skills).map(({ id, label, keywords }) => (
+            <div key={id} className="grid gap-2 border-t pt-5 md:grid-cols-[12rem_1fr]">
+              <dt>
+                <span className="font-medium">{label.th}</span>
+                <span className="block text-sm text-muted-foreground">{label.en}</span>
+              </dt>
+              <dd>
+                <ul className="flex flex-wrap gap-x-7 gap-y-3">
+                  {keywords.map((keyword) => {
+                    const { main, other } = keywordLabel(keyword);
+                    return (
+                      <li key={keyword.en}>
+                        <span className="marked text-xl font-medium">{main}</span>
+                        <span className="block px-1 text-sm text-muted-foreground">{other}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </article>
+    </main>
+  );
+}

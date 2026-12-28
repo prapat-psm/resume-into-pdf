@@ -1,0 +1,79 @@
+name: AI review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    # Forks get no secrets.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: ai-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    env:
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+    steps:
+      - name: Explain a missing key
+        if: env.HAS_KEY != 'true'
+        run: echo "::warning::ยังไม่มี secret ANTHROPIC_API_KEY หรือ CLAUDE_CODE_OAUTH_TOKEN จึงข้าม AI review"
+
+      - uses: actions/checkout@v6
+        if: env.HAS_KEY == 'true'
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        if: env.HAS_KEY == 'true'
+        with:
+          node-version: 22
+
+      - name: Pick the round
+        if: env.HAS_KEY == 'true'
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node scripts/ai-review/run.ts prepare
+          git diff "$BASE_SHA...$SHA" -- . ':!package-lock.json' > .ai-review/pr.diff
+
+      - name: Review
+        if: env.HAS_KEY == 'true'
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: |
+            Read .github/ai-review/prompt.md and follow it. This is round ${{ steps.prepare.outputs.round }}.
+          # Only these three tools can run: the default auto mode could allow more.
+          # Claude returns data, and run.ts writes the comment.
+          claude_args: |
+            --model claude-sonnet-5-6
+            --max-turns 40
+            --permission-mode default
+            --allowedTools "Read,Grep,Glob"
+            --json-schema '${{ steps.prepare.outputs.schema }}'
+
+      - name: Publish the report
+        if: env.HAS_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW: ${{ steps.claude.outputs.structured_output }}
+          ROUND: ${{ steps.prepare.outputs.round }}
+        run: node scripts/ai-review/run.ts publish
