@@ -60,3 +60,15 @@ test("keeps the draft when saving fails", async ({ page, context }) => {
   await expect(page.getByText("บันทึกไม่สำเร็จ")).toBeVisible();
   await expect(page.getByLabel("ชื่อ")).toHaveValue("Janet");
 });
+
+test("a double click creates one profile", async ({ page }) => {
+  await upload(page, ["Double Click", "double@example.com", "React"]);
+  let saves = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && !request.url().includes("/api/")) saves += 1;
+  });
+  await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).dblclick();
+
+  await expect(page).toHaveURL(/\/u\/double-click-/);
+  expect(saves).toBe(1);
+});

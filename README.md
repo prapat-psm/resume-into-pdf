@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-เปิด http://localhost:3000 แล้วลองกับ `test/fixtures/thai-resume.pdf`
+เปิด http://127.0.0.1:3000 แล้วลองกับ `test/fixtures/thai-resume.pdf`
 
 ## ทดสอบ
 
@@ -34,6 +34,7 @@ Next.js 16 (App Router), TypeScript, Tailwind CSS 4, shadcn/ui, unpdf, zod, Vite
 - จับได้เฉพาะคำใน `lib/keywords.ts` ไม่ได้ใช้ AI อ่านเรซูเม่
 - PDF ที่เป็นภาพสแกนอ่านไม่ได้
 - เก็บข้อมูลเป็นไฟล์ใน `.data/profiles` จึงใช้ได้บนเครื่องเดียว ถ้าจะ deploy ต้องเปลี่ยนเป็น database ที่ `lib/profile-store.ts`
+- แอปเปิดได้จากเครื่องที่รันเท่านั้น (`--hostname 127.0.0.1` ใน `package.json`) เพราะยังไม่มี login
 - ไม่มีระบบ login คนที่มีลิงก์เปิดหน้าโปรไฟล์ได้ อีเมลไม่แสดงบนหน้านั้น
 
 ## เอกสาร
