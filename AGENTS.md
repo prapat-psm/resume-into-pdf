@@ -24,7 +24,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 | คำสั่ง | ใช้เมื่อ |
 |---|---|
-| `npm run dev` | เปิดแอปที่ localhost:3000 |
+| `npm run dev` | เปิดแอปที่ 127.0.0.1:3000 เครื่องอื่นเข้าไม่ได้ |
 | `npm test -- lib/parse` | รัน test เฉพาะไฟล์ระหว่างเขียน |
 | `npm run check` | lint, typecheck, test และ build ก่อน commit |
 | `npm run test:e2e` | Playwright ต้อง `npm run build` ก่อน |
