@@ -1,0 +1,52 @@
+import { expect, test, type Page } from "@playwright/test";
+import { makePdf } from "../test/make-pdf";
+
+async function upload(page: Page, lines: string[]) {
+  await page.goto("/");
+  await page.getByLabel("ไฟล์ PDF").setInputFiles({
+    name: "cv.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await makePdf(lines)),
+  });
+  await page.getByRole("button", { name: "อ่านเรซูเม่" }).click();
+}
+
+test("upload, correct the draft, get a profile without the email", async ({ page }) => {
+  await upload(page, ["RESUME", "Jane Doe", "jane@example.com", "React Native, Docker, Leadership"]);
+  await expect(page.getByLabel("ชื่อ")).toHaveValue("Jane Doe");
+
+  await page.getByRole("checkbox", { name: "Docker" }).uncheck();
+  await page.getByText("เพิ่มทักษะที่ระบบไม่พบ").click();
+  await page.getByRole("checkbox", { name: "Figma" }).check();
+  await page.getByText("เพิ่มทักษะที่ระบบไม่พบ").click();
+  await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
+
+  await expect(page).toHaveURL(/\/u\/jane-doe-[a-f0-9]{6}$/);
+  await expect(page.getByRole("heading", { name: "Jane Doe" })).toBeVisible();
+  for (const skill of ["React Native", "ภาวะผู้นำ", "Figma"]) {
+    await expect(page.getByText(skill, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByText("Docker")).toHaveCount(0);
+  expect(await page.content()).not.toContain("jane@example.com");
+});
+
+test("keeps what the user typed when the server refuses it", async ({ page }) => {
+  await upload(page, ["Jane Doe", "jane@example.com", "React"]);
+  await page.getByLabel("ชื่อ").fill("Janet");
+  // The browser accepts an address without a dot, the server does not.
+  await page.getByLabel("อีเมล").fill("janet@example");
+  await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
+
+  await expect(page.getByText("อีเมลไม่ถูกต้อง")).toBeVisible();
+  await expect(page.getByLabel("ชื่อ")).toHaveValue("Janet");
+  await expect(page.getByRole("checkbox", { name: "React", exact: false }).first()).toBeChecked();
+});
+
+test("explains a PDF that has no text", async ({ page }) => {
+  await upload(page, []);
+  await expect(page.getByText("อ่านข้อความจาก PDF ไม่ได้")).toBeVisible();
+});
+
+test("answers 404 for an unknown profile", async ({ page }) => {
+  expect((await page.goto("/u/missing"))?.status()).toBe(404);
+});
