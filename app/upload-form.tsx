@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useActionState, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -72,8 +73,17 @@ function UploadResume({ onDraft }: { onDraft: (draft: ProfileDraft) => void }) {
   );
 }
 
+async function saveDraft(prev: { error?: string }, form: FormData): Promise<{ error?: string }> {
+  try {
+    return await createProfile(prev, form);
+  } catch (error) {
+    unstable_rethrow(error); // redirect() works by throwing
+    return { error: "บันทึกไม่สำเร็จ ข้อมูลที่แก้ไว้ยังอยู่ ลองกดอีกครั้ง" };
+  }
+}
+
 function ReviewDraft({ draft, onRestart }: { draft: ProfileDraft; onRestart: () => void }) {
-  const [state, submit, saving] = useActionState(createProfile, {});
+  const [state, submit, saving] = useActionState(saveDraft, {});
   // Controlled, because React resets a form's own fields after an action, also when it returns an error.
   const [name, setName] = useState(draft.name);
   const [email, setEmail] = useState(draft.email);

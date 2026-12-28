@@ -50,3 +50,13 @@ test("explains a PDF that has no text", async ({ page }) => {
 test("answers 404 for an unknown profile", async ({ page }) => {
   expect((await page.goto("/u/missing"))?.status()).toBe(404);
 });
+
+test("keeps the draft when saving fails", async ({ page, context }) => {
+  await upload(page, ["Jane Doe", "jane@example.com", "React"]);
+  await page.getByLabel("ชื่อ").fill("Janet");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
+
+  await expect(page.getByText("บันทึกไม่สำเร็จ")).toBeVisible();
+  await expect(page.getByLabel("ชื่อ")).toHaveValue("Janet");
+});
