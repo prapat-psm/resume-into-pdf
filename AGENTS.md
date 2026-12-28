@@ -27,6 +27,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 | `npm run dev` | เปิดแอปที่ 127.0.0.1:3000 เครื่องอื่นเข้าไม่ได้ |
 | `npm test -- lib/parse` | รัน test เฉพาะไฟล์ระหว่างเขียน |
 | `npm run check` | lint, typecheck, test และ build ก่อน commit |
+| `npm run db:start` | เปิด Supabase บนเครื่อง ต้องเปิด Docker ก่อน |
+| `npm run test:db` | ตรวจสิทธิ์ใน database หลังแก้ migration ให้รัน `npx supabase db reset` ก่อน |
 | `npm run test:e2e` | Playwright ต้อง `npm run build` ก่อน |
 
 ## โค้ดอยู่ที่ไหน
@@ -39,6 +41,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 | `lib/profile-store.ts` | ที่เดียวที่อ่านและเขียนข้อมูล |
 | `app/api/parse/route.ts` | รับ PDF คืน draft |
 | `app/actions.ts` | ตรวจและบันทึก profile |
+| `supabase/migrations/` | ตารางและสิทธิ์ แอปยังไม่ได้ใช้จนกว่าจะจบ plan บัญชีผู้ใช้ |
 | `scripts/ai-review/` | นับรอบและจัดตารางของ AI review |
 
 ## กฎ

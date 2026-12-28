@@ -34,19 +34,19 @@
 | # | Task | ขึ้นกับ | PR |
 |---|---|---|---|
 | 1 | ตารางและสิทธิ์ใน database | - | A |
-| 2 | Supabase client และ session | - | A |
+| 2 | Supabase client และ session | - | B |
 | 3 | Login และ logout | 2 | B |
 | 4 | Profile store บน Supabase | 1, 2 | B |
 | 5 | ต่อเข้ากับหน้าจอ | 3, 4 | B |
 | 6 | E2E กับ Supabase จริงใน CI | 5 | B |
 | 7 | สร้าง project จริงและเอกสาร | 6 | B |
 
-PR A ไม่เปลี่ยนสิ่งที่ผู้ใช้เห็น จึง merge ก่อนได้ แยกสอง PR เพื่อให้ AI review ตรวจส่วนสิทธิ์ข้อมูลได้ละเอียด
+PR A มีแค่ database จึง merge ก่อนได้โดยแอปทำงานเหมือนเดิม และ AI review ตรวจส่วนสิทธิ์ข้อมูลได้ละเอียด Task 2 อยู่ PR B เพราะเมื่อเริ่มใช้ `proxy.ts` แล้วแอปจะเปิดไม่ได้ถ้ายังไม่ตั้งตัวแปร
 
 ## File Structure
 
 ```
-supabase/config.toml                    Supabase บนเครื่อง
+supabase/config.jsonc                    Supabase บนเครื่อง
 supabase/migrations/*_profiles.sql      ตาราง RLS และ function
 supabase/tests/profiles.test.sql        pgTAP
 lib/supabase/env.ts                     อ่านและตรวจตัวแปร
@@ -65,7 +65,7 @@ e2e/session.ts                          login ให้ test
 
 ### Task 1: ตารางและสิทธิ์ใน database
 
-**Files:** Create `supabase/config.toml` (จาก `npx supabase init`), `supabase/migrations/20261228000000_profiles.sql` · Test `supabase/tests/profiles.test.sql` · Modify `package.json`, `.github/workflows/ci.yml`
+**Files:** Create `supabase/config.jsonc` (จาก `npx supabase init`), `supabase/migrations/20261228000000_profiles.sql` · Test `supabase/tests/profiles.test.sql` · Modify `package.json`, `.github/workflows/ci.yml`
 
 **Interfaces:** Produces ตาราง `public.profiles(owner_id, slug, name, email, skills, updated_at)` และ `get_public_profile(p_slug text) → (name text, skills text[])`
 
@@ -117,7 +117,7 @@ grant execute on function public.get_public_profile(text) to anon, authenticated
 
 - [ ] **Step 5: รัน** `npx supabase db reset && npm run test:db` คาดว่า PASS
 - [ ] **Step 6: เพิ่ม job `database` ใน CI** รัน `npm ci`, `npx supabase start`, `npm run test:db`
-- [ ] **Step 7: Commit** `feat: add profiles table with owner-only access`
+- [ ] **Step 7: Commit** `feat: add profiles table with owner-only access` แล้วเปิด PR A
 
 ---
 
@@ -151,7 +151,7 @@ it("uses 127.0.0.1 when the site URL is not set", () => {
 - [ ] **Step 3: เขียน** ตามตัวอย่าง Next.js ของ Supabase: `createServerClient` กับ `getAll` และ `setAll` ใน `session.ts` ต้องใส่ header ที่ `setAll` ส่งมาลง response และเรียก `getClaims()` ทันทีหลังสร้าง client `matcher` ข้าม `_next/static`, `_next/image` และไฟล์รูป ส่งค่า `NEXT_PUBLIC_*` เข้า `readEnv` ทีละตัวแบบเขียนชื่อเต็ม
 - [ ] **Step 4: รัน** `npm run check` คาดว่า PASS
 - [ ] **Step 5: ให้ CI และ Playwright มีค่าตัวแปร** ชี้ไปที่ Supabase บนเครื่อง แล้ว `npm run test:e2e` ต้องยังผ่าน
-- [ ] **Step 6: Commit** `feat: keep Supabase sessions in cookies` แล้วเปิด PR A
+- [ ] **Step 6: Commit** `feat: keep Supabase sessions in cookies`
 
 ---
 
