@@ -21,7 +21,7 @@ export function createProfileStore(dir: string) {
     },
 
     async get(slug: string): Promise<Profile | null> {
-      if (!/^[a-z0-9-]+$/.test(slug)) return null;
+      if (!/^[a-z0-9-]{1,100}$/.test(slug)) return null;
       try {
         return JSON.parse(await readFile(join(dir, `${slug}.json`), "utf8"));
       } catch (error) {

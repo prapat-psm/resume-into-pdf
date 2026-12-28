@@ -10,6 +10,8 @@ const PRIVATE_USE_THAI =
 export function repairThai(text: string): string {
   return (
     text
+      // Zero-width spaces mark Thai word breaks and hide a match.
+      .replace(/\u200B/g, "")
       .replace(/[\uF700-\uF71A]/g, (char) => PRIVATE_USE_THAI[char.charCodeAt(0) - 0xf700])
       // Tone mark before its vowel: put the vowel first.
       .replace(/([\u0E48-\u0E4C])([\u0E31\u0E34-\u0E3A])/g, "$2$1")

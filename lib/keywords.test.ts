@@ -54,3 +54,20 @@ it("keeps both languages for every keyword, with no alias claimed twice", () => 
     expect(aliases.some((alias) => /[a-z]/i.test(alias)), `${en} needs an English alias`).toBe(true);
   }
 });
+
+it.each([
+  ["Next JS, Node JS", ["Next.js", "Node.js"]],
+  ["Microsoft Office (Word, Excel)", ["Microsoft Excel"]],
+  ["UX Designer", ["UX/UI Design"]],
+  ["Vue3", ["Vue.js"]],
+  ["JAVA SCRIPT", ["JavaScript"]],
+  ["ฝ่ายขาย", ["Sales"]],
+  ["ทำงาน\u200Bเป็นทีม", ["Teamwork"]],
+])("finds the common spelling in %s", (text, expected) => {
+  expect(matchKeywords(text)).toEqual(expected);
+});
+
+it("ignores links and emails, where a word is not a skill", () => {
+  expect(matchKeywords("github.com/jane https://react.dev/x sales@example.com")).toEqual([]);
+  expect(matchKeywords("Git, React/Next.js")).toEqual(["React", "Next.js", "Git"]);
+});

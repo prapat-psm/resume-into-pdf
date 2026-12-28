@@ -36,3 +36,8 @@ it("does not read outside its folder", async () => {
 it("returns null for an unknown slug", async () => {
   expect(await store.get("missing")).toBeNull();
 });
+
+it("returns null for a slug longer than a file name can be", async () => {
+  await store.create(draft);
+  expect(await store.get("a".repeat(300))).toBeNull();
+});
