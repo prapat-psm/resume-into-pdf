@@ -1,9 +1,9 @@
 // Called by .github/workflows/ai-review.yml. Node runs this TypeScript file as it is.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { lastReport, nextRound, renderReport, type Comment } from "./report.ts";
+import { lastReport, nextRound, renderReport, restartComment, type Comment } from "./report.ts";
 
-const { REPO, PR, SHA, RESTART, REVIEW, ROUND, GITHUB_OUTPUT } = process.env as Record<string, string>;
+const { REPO, PR, SHA, REVIEW, ROUND, GITHUB_OUTPUT } = process.env as Record<string, string>;
 const DIR = ".ai-review";
 
 function readComments(): Comment[] {
@@ -17,9 +17,9 @@ function readComments(): Comment[] {
 
 function prepare() {
   const comments = readComments();
-  const round = RESTART === "true" ? 1 : nextRound(comments, SHA);
+  const round = nextRound(comments, SHA);
   if (round === null) {
-    console.log("::error::แก้ครบ 3 loop แล้ว อ่าน root cause ในคอมเมนต์ล่าสุด แล้วติด label ai-review-again เพื่อเริ่มใหม่");
+    console.log("::error::แก้ครบ 3 loop แล้ว อ่าน root cause ในคอมเมนต์ล่าสุด แล้วรัน workflow AI review restart เพื่อเริ่มใหม่");
     process.exit(1);
   }
   mkdirSync(DIR, { recursive: true });
@@ -28,19 +28,25 @@ function prepare() {
   appendFileSync(GITHUB_OUTPUT, `round=${round}\nschema=${schema}\n`);
 }
 
+function comment(body: string) {
+  execFileSync("gh", ["pr", "comment", PR, "--repo", REPO, "--body-file", "-"], {
+    input: body,
+    stdio: ["pipe", "inherit", "inherit"],
+  });
+}
+
 function publish() {
   if (!REVIEW) {
     console.log("::error::Claude ไม่ได้ส่งผล review กลับมา ดู log ของขั้นก่อนหน้า");
     process.exit(1);
   }
   const { body, blocking } = renderReport(JSON.parse(REVIEW), Number(ROUND), SHA);
-  writeFileSync(`${DIR}/report.md`, body);
-  execFileSync("gh", ["pr", "comment", PR, "--repo", REPO, "--body-file", `${DIR}/report.md`], { stdio: "inherit" });
+  comment(body);
   if (blocking > 0) {
     console.log(`::error::มี critical และ must fix รวม ${blocking} จุด`);
     process.exit(1);
   }
 }
 
-if (process.argv[2] === "publish") publish();
-else prepare();
+const commands: Record<string, () => void> = { prepare, publish, restart: () => comment(restartComment()) };
+commands[process.argv[2]]();

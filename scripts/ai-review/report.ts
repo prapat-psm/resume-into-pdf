@@ -35,21 +35,22 @@ function cell(text: string): string {
   return text
     .replace(/</g, "&lt;")
     .replace(/\\/g, "\\\\")
-    .replace(/\|/g, "\\|")
+    .replace(/[|[\]]/g, "\\$&")
     .replace(/@/g, "@\u200B")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-function table(title: string, head: string[], rows: string[][]): string {
-  if (rows.length === 0) return `### ${title}\n\nไม่พบ`;
+function table(title: string, head: string[], rows: string[][], empty = "ไม่พบ"): string {
+  if (rows.length === 0) return `### ${title}\n\n${empty}`;
   const lines = [head, head.map(() => "---"), ...rows].map((row) => `| ${row.join(" | ")} |`);
   return `### ${title}\n\n${lines.join("\n")}`;
 }
 
 function findings(title: string, items: Finding[]): string {
   const rows = items.map((item) => [
-    `\`${cell(item.file).replace(/`/g, "")}:${item.line}\``,
+    // Inside a code span only the pipe and the backtick are special.
+    `\`${item.file.replace(/[`\s]/g, "").replace(/\|/g, "\\|")}:${item.line}\``,
     cell(item.problem),
     cell(item.fix),
   ]);
@@ -66,11 +67,12 @@ export function renderReport(review: Review, round: number, sha: string): { body
   ];
   if (stopped) {
     parts.push(
-      "**แก้ครบ 3 loop แล้วยังไม่ผ่าน หยุดแก้ต่อ** ให้คนเลือกแนวทางจากตารางนี้ แล้วติด label `ai-review-again` เพื่อเริ่มนับใหม่",
+      "**แก้ครบ 3 loop แล้วยังไม่ผ่าน หยุดแก้ต่อ** ให้คนเลือกแนวทางจากตารางนี้ แล้วรัน workflow `AI review restart` เพื่อเริ่มนับใหม่",
       table(
         "Root cause",
         ["ต้นเหตุ", "หลักฐาน", "Solution idea"],
         review.root_causes.map((item) => [cell(item.cause), cell(item.evidence), cell(item.solution)]),
+        "AI ไม่ได้วิเคราะห์ root cause ให้คนดูตารางด้านล่างแทน",
       ),
     );
   }
@@ -90,4 +92,9 @@ export function renderReport(review: Review, round: number, sha: string): { body
     ),
   );
   return { body: parts.join("\n\n"), blocking };
+}
+
+/** A person chose a way forward: the next commit is reviewed as round 1. */
+export function restartComment(): string {
+  return "<!-- ai-review round=0 blocking=0 sha=restart -->\nเริ่มนับรอบ AI review ใหม่ commit ถัดไปคือรอบที่ 1";
 }

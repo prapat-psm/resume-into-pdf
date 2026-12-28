@@ -30,7 +30,7 @@
 | รอบ 1, 2, 3 | แก้ loop ที่ 1, 2, 3 |
 | รอบ 4 | หยุดแก้ สรุป root cause และ solution idea ให้คนเลือก |
 
-รอบที่ผ่านแล้วจะเริ่มนับใหม่ ส่วนการรันซ้ำบน commit เดิมไม่นับเพิ่ม บน GitHub ระบบนับให้เอง หลังรอบ 4 ให้เลือกแนวทางแล้วติด label `ai-review-again` เพื่อเริ่มใหม่ ในเครื่องให้คนที่สั่ง agent เป็นคนนับ
+รอบที่ผ่านแล้วจะเริ่มนับใหม่ ส่วนการรันซ้ำบน commit เดิมไม่นับเพิ่ม บน GitHub ระบบนับให้เอง หลังรอบ 4 ให้เลือกแนวทาง แล้วไปที่ Actions > AI review restart ใส่เลข PR commit ถัดไปจะเริ่มเป็นรอบที่ 1 ในเครื่องให้คนที่สั่ง agent เป็นคนนับ
 
 ## AI review
 
@@ -47,9 +47,9 @@
 
 ### ตั้งค่าครั้งแรก
 
-1. เพิ่ม secret หนึ่งตัวใน Settings > Secrets and variables > Actions
-   - `CLAUDE_CODE_OAUTH_TOKEN` ถ้ามี Claude Pro หรือ Max สร้างด้วยคำสั่ง `claude setup-token`
-   - `ANTHROPIC_API_KEY` ถ้าจ่ายตามการใช้งาน
-2. สร้าง label ชื่อ `ai-review-again`
+เพิ่ม secret หนึ่งตัวใน Settings > Secrets and variables > Actions
+
+- `CLAUDE_CODE_OAUTH_TOKEN` ถ้ามี Claude Pro หรือ Max สร้างด้วยคำสั่ง `claude setup-token`
+- `ANTHROPIC_API_KEY` ถ้าจ่ายตามการใช้งาน
 
 ถ้ายังไม่มี secret งานจะข้าม review และขึ้นคำเตือน PR จาก fork จะไม่ถูก review เพราะ GitHub ไม่ส่ง secret ให้

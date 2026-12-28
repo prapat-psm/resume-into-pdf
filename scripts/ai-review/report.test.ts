@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { nextRound, renderReport, type Review } from "./report";
+import { nextRound, renderReport, restartComment, type Review } from "./report";
 
 const bot = "github-actions[bot]";
 const mark = (round: number, blocking: number, sha = `sha${round}`) => ({
@@ -59,4 +59,22 @@ it("keeps text from the PR from breaking the table, the marker or pinging people
   expect(body).toContain("a \\| b c &lt;!--");
   expect(body).not.toContain("@someone");
   expect(nextRound([{ author: bot, body }], "new")).toBe(3);
+});
+
+it("does not render links or images that came from the PR", () => {
+  const { body } = renderReport({ ...clean, summary: "![x](https://evil.test/p.png)" }, 1, "abcdef");
+  expect(body).not.toContain("![x](");
+});
+
+it("says so when round 4 has no root cause", () => {
+  expect(renderReport({ ...clean, critical: [finding] }, 4, "a").body).toContain("AI ไม่ได้วิเคราะห์ root cause");
+});
+
+it("starts over after a person restarts the count", () => {
+  expect(nextRound([mark(4, 1), { author: bot, body: restartComment() }], "new")).toBe(1);
+});
+
+it("keeps the brackets of a dynamic route readable", () => {
+  const { body } = renderReport({ ...clean, critical: [{ ...finding, file: "app/u/[slug]/page.tsx" }] }, 1, "a");
+  expect(body).toContain("`app/u/[slug]/page.tsx:3`");
 });
