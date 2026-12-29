@@ -14,7 +14,10 @@ beforeEach(async () => {
   jane = await newAccount();
   requestHeaders = jane.headers;
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 it("returns the id of the signed-in account", async () => {
   expect(await getUserId()).toBe(jane.id);
@@ -67,4 +70,44 @@ it("does not keep the address or browser of a session", async () => {
   const { token } = await internalAdapter.createSession(jane.id, false, { ipAddress: "10.0.0.1", userAgent: "Test" }, true);
   const [row] = await db.select().from(session).where(eq(session.token, token));
   expect(row).toMatchObject({ ipAddress: null, userAgent: null });
+});
+
+/** Goes to Google and back through the real code. Only Google's own answer is made up. */
+async function signInWithGoogle(claims: { sub: string; email: string }) {
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const idToken = `${part({ alg: "RS256" })}.${part({ ...claims, name: "Jane Doe", email_verified: true })}.signature`;
+  const google = vi.fn(async () =>
+    Response.json({ access_token: "secret-a", refresh_token: "secret-r", id_token: idToken, token_type: "Bearer" }),
+  );
+  vi.stubGlobal("fetch", google);
+
+  const cookiesOf = (headers: Headers) => headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
+  const started = await getAuth().api.signInSocial({
+    body: { provider: "google", callbackURL: "/", errorCallbackURL: "/?login=failed" },
+    headers: new Headers(),
+    returnHeaders: true,
+  });
+  const state = new URL(started.response.url!).searchParams.get("state");
+  const back = await getAuth().handler(
+    new Request(`${process.env.BETTER_AUTH_URL}/api/auth/callback/google?code=from-google&state=${state}`, {
+      headers: { cookie: cookiesOf(started.headers) },
+    }),
+  );
+  expect(google).toHaveBeenCalledTimes(1);
+  expect(back.headers.get("location")).toBe("/");
+
+  requestHeaders = new Headers({ cookie: cookiesOf(back.headers) });
+  return { userId: await getUserId(), setCookie: back.headers.get("set-cookie") };
+}
+
+it("signs a new person in when Google sends them back, and knows them the next time", async () => {
+  const claims = { sub: crypto.randomUUID(), email: `${crypto.randomUUID()}@example.com` };
+  const first = await signInWithGoogle(claims);
+  expect(first.userId).toEqual(expect.any(String));
+  expect(first.setCookie).toMatch(/session_token=[^;]+; Max-Age=2592000;.*HttpOnly/); // 30 days
+
+  // The same Google account is the same person here, so they find their own profile again.
+  expect((await signInWithGoogle(claims)).userId).toBe(first.userId);
+  const saved = await db.select().from(account).where(eq(account.accountId, claims.sub));
+  expect(saved).toEqual([expect.objectContaining({ userId: first.userId, ...noTokens })]);
 });
