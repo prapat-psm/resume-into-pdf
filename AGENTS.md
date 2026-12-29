@@ -27,7 +27,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 | `npm run dev` | เปิดแอปที่ 127.0.0.1:3000 เครื่องอื่นเข้าไม่ได้ |
 | `npm test -- lib/parse` | รัน test เฉพาะไฟล์ระหว่างเขียน |
 | `npm run check` | lint, typecheck, test และ build ก่อน commit |
-| `npm run test:e2e` | Playwright ต้อง `npm run build` ก่อน |
+| `npm run db:start` | เปิด Postgres สำหรับ test ต้องเปิด Docker ก่อน |
+| `npm run test:db` | ตรวจ `lib/**/*.dbtest.ts` กับ Postgres จริงบนเครื่อง |
+| `npm run test:e2e` | Playwright ต้อง `db:start` และ `npm run build` ก่อน |
+| `npm run db:generate -- --name <ชื่อ>` | สร้าง migration หลังแก้ `lib/db/schema.ts` อ่าน SQL ก่อน commit |
+| `npm run db:migrate` | ใช้ migration กับ `DATABASE_URL` ใน `.env.local` |
 
 ## โค้ดอยู่ที่ไหน
 
@@ -36,9 +40,12 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 | `lib/keywords.ts` | dictionary สองภาษา และตัวจับคำ |
 | `lib/thai.ts` | ซ่อมข้อความไทยที่เพี้ยนจาก PDF |
 | `lib/parse.ts` | ข้อความเป็น draft |
-| `lib/profile-store.ts` | ที่เดียวที่อ่านและเขียนข้อมูล |
+| `lib/db/schema.ts` | ตารางทั้งหมด `drizzle/` สร้างจากไฟล์นี้ ห้ามแก้ migration ที่ใช้ไปแล้ว |
+| `lib/auth.ts` | ตั้งค่า Better Auth และ `getUserId` |
+| `lib/profile-store.ts` | ที่เดียวที่อ่านและเขียนโปรไฟล์ |
 | `app/api/parse/route.ts` | รับ PDF คืน draft |
-| `app/actions.ts` | ตรวจและบันทึก profile |
+| `app/actions.ts` | ตรวจ บันทึก และลบ profile |
+| `app/auth/actions.ts` | login และ logout |
 | `scripts/ai-review/` | นับรอบและจัดตารางของ AI review |
 
 ## กฎ
@@ -48,7 +55,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - email ห้ามออกไปที่หน้า `/u/[slug]` และห้าม log เนื้อหาเรซูเม่ เพราะเป็นข้อมูลส่วนบุคคล
 - ไม่เก็บไฟล์ PDF และห้าม commit เรซูเม่ของคนจริง repo นี้เป็น public
 - ข้อความจาก PDF ต้องผ่าน `repairThai` ก่อนใช้
-- ห้าม import `profileStore` ใน client component
+- Database ไม่ได้กันสิทธิ์ให้ ทุก function ใน `lib/profile-store.ts` จึงต้องรับ `ownerId` และกรองด้วย `ownerId` ยกเว้น `getPublic` ที่คืนแค่ชื่อกับทักษะ เพิ่ม function ใหม่ต้องมี test สองบัญชี
+- `ownerId` มาจาก `getUserId()` เท่านั้น ห้ามรับจากฟอร์มหรือ URL
+- ห้ามส่ง error ของ Drizzle ออกไปตรง ๆ เพราะมีค่าใน query เช่น email ให้ผ่าน `safeDatabaseError`
+- ความลับอยู่ใน `.env.local` เท่านั้น ห้ามตั้งชื่อขึ้นต้นด้วย `NEXT_PUBLIC_`
+- ห้าม import `lib/profile-store.ts`, `lib/auth.ts` และ `lib/db` ใน client component
 - UI ทำตาม `DESIGN.md` ใช้ component ใน `components/ui` ก่อนสร้างใหม่
 
 ## เพิ่มคำใน dictionary

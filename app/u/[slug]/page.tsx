@@ -5,7 +5,7 @@ import { groupByCategory } from "@/lib/keywords";
 import { profileStore } from "@/lib/profile-store";
 
 async function loadProfile(params: PageProps<"/u/[slug]">["params"]) {
-  const profile = await profileStore.get((await params).slug);
+  const profile = await profileStore.getPublic((await params).slug);
   if (!profile) notFound();
   return profile;
 }
@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: PageProps<"/u/[slug]">): Prom
 }
 
 export default async function ProfilePage({ params }: PageProps<"/u/[slug]">) {
-  // The email stays on the server: only the name and the skills are public.
+  // getPublic gives out only the name and the skills, never the email.
   const { name, skills } = await loadProfile(params);
 
   return (

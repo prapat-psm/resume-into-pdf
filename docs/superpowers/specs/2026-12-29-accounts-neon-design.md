@@ -1,10 +1,10 @@
 # Design: บัญชีผู้ใช้และ database (Neon + Drizzle)
 
-สถานะ: รออนุมัติ แทนแผน Supabase ใน PR 3 ซึ่งจะปิดโดยไม่ merge
+สถานะ: อนุมัติแล้ว 2026-12-29 โดยเลือก Better Auth แทนแผน Supabase ใน PR 3 ซึ่งจะปิดโดยไม่ merge
 
 ## ทำไม
 
-ตอนนี้ข้อมูลอยู่เป็นไฟล์ในเครื่อง และไม่มี login เป้าหมายคือให้แต่ละคนมีหน้าโปรไฟล์ของตัวเอง แก้และลบได้ โดยไม่มีใครเห็นข้อมูลที่ไม่ควรเห็น เจ้าของโปรเจกต์เลือก Neon, Auth.js และ Drizzle แทน Supabase
+ตอนนี้ข้อมูลอยู่เป็นไฟล์ในเครื่อง และไม่มี login เป้าหมายคือให้แต่ละคนมีหน้าโปรไฟล์ของตัวเอง แก้และลบได้ โดยไม่มีใครเห็นข้อมูลที่ไม่ควรเห็น เจ้าของโปรเจกต์เลือก Neon, Better Auth และ Drizzle แทน Supabase
 
 ## สิ่งที่ผู้ใช้จะเจอ (เหมือนแผนเดิม)
 
@@ -23,7 +23,7 @@ login แล้ว       หน้าแรก ─▶ อัปโหลด ─�
 |---|---|---|
 | ใครกันสิทธิ์ | database (RLS) | **โค้ดเรา** ใน `lib/profile-store.ts` |
 | ทางเข้าข้อมูล | แอป และ REST ที่เปิดสาธารณะ | แอปทางเดียว ไม่มี REST ให้ยิงตรง |
-| ความลับในแอป | ไม่มี | `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_SECRET` |
+| ความลับในแอป | ไม่มี | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_SECRET` |
 | ตาราง | เขียน SQL เอง | เขียนเป็น TypeScript แล้ว Drizzle สร้าง SQL |
 | `proxy.ts` | ต้องมีเพื่อต่ออายุ session | ไม่ต้องมี session อยู่ได้ 30 วันนับจาก login |
 | Database สำหรับ test | Supabase หลาย container | Postgres container เดียว |
@@ -40,8 +40,8 @@ login แล้ว       หน้าแรก ─▶ อัปโหลด ─�
 
 | ทาง | ได้ | เสีย |
 |---|---|---|
-| **Auth.js v5 (เจ้าของโปรเจกต์เลือก)** | ตัวอย่างและบทความเยอะ | v5 ยังเป็น beta (`5.0.0-beta.32`) ทีม Better Auth ดูแลต่อ โดยเน้น security patch และเรื่องด่วน และแนะนำให้โปรเจกต์ใหม่ใช้ Better Auth |
-| Better Auth 1.7 | เป็น stable, พัฒนาต่อเนื่อง, ใช้กับ Drizzle ได้ | ใหม่กว่า ตัวอย่างน้อยกว่า |
+| Auth.js v5 | ตัวอย่างและบทความเยอะ | v5 ยังเป็น beta (`5.0.0-beta.32`) ทีม Better Auth ดูแลต่อ โดยเน้น security patch และเรื่องด่วน และแนะนำให้โปรเจกต์ใหม่ใช้ Better Auth |
+| **Better Auth 1.7 (เลือก)** | เป็น stable, พัฒนาต่อเนื่อง, ใช้กับ Drizzle ได้ | ใหม่กว่า ตัวอย่างน้อยกว่า |
 
 ที่มา: [Auth.js joins Better Auth](https://better-auth.com/blog/authjs-joins-better-auth) (22 ก.ย. 2025) และ [Security update July 2026](https://better-auth.com/blog/security-update-july-2026) สองตัวนี้ต่างกันที่ตาราง login ใน Task 1, Task 3 และตัวช่วย login ใน test ของ Task 5
 

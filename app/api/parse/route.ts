@@ -1,17 +1,25 @@
+import { getUserId } from "@/lib/auth";
 import { parseResume } from "@/lib/parse";
 import { extractResumeText } from "@/lib/pdf";
+import { MAX_PDF_BYTES, PDF_TOO_LARGE } from "@/lib/upload-limit";
 
-const MAX_BYTES = 4 * 1024 * 1024;
+const FORM_OVERHEAD = 64 * 1024;
 
 function fail(error: string, status: number) {
   return Response.json({ error }, { status });
 }
 
 export async function POST(req: Request): Promise<Response> {
+  // Before reading the body, so a stranger cannot make the server parse files.
+  if (!(await getUserId())) return fail("กรุณาเข้าสู่ระบบก่อน", 401);
+
+  // By its length first, so a huge upload is never held in memory.
+  if (Number(req.headers.get("content-length")) > MAX_PDF_BYTES + FORM_OVERHEAD) return fail(PDF_TOO_LARGE, 413);
+
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return fail("กรุณาเลือกไฟล์ PDF", 400);
-  if (file.size > MAX_BYTES) return fail("ไฟล์ใหญ่เกิน 4 MB", 413);
+  if (file.size > MAX_PDF_BYTES) return fail(PDF_TOO_LARGE, 413);
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   // The file name can lie, the first bytes cannot.

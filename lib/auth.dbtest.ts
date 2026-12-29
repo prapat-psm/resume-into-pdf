@@ -5,7 +5,7 @@ import { newAccount } from "@/test/accounts";
 let requestHeaders = new Headers();
 vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
 
-import { auth, getUserId } from "./auth";
+import { getAuth, getUserId } from "./auth";
 import { db } from "./db";
 import { account, session } from "./db/schema";
 
@@ -50,20 +50,20 @@ const googleAccount = () => ({ userId: jane.id, providerId: "google", accountId:
 const savedAccount = async () => (await db.select().from(account).where(eq(account.userId, jane.id)))[0];
 
 it("does not keep Google's tokens from the first sign-in", async () => {
-  const { internalAdapter } = await auth.$context;
+  const { internalAdapter } = await getAuth().$context;
   await internalAdapter.createAccount({ ...googleAccount(), ...tokens });
   expect(await savedAccount()).toMatchObject({ accountId: jane.id, ...noTokens });
 });
 
 it("does not keep Google's tokens from a later sign-in", async () => {
-  const { internalAdapter } = await auth.$context;
+  const { internalAdapter } = await getAuth().$context;
   const { id } = await internalAdapter.createAccount(googleAccount());
   await internalAdapter.updateAccount(id, tokens);
   expect(await savedAccount()).toMatchObject(noTokens);
 });
 
 it("does not keep the address or browser of a session", async () => {
-  const { internalAdapter } = await auth.$context;
+  const { internalAdapter } = await getAuth().$context;
   const { token } = await internalAdapter.createSession(jane.id, false, { ipAddress: "10.0.0.1", userAgent: "Test" }, true);
   const [row] = await db.select().from(session).where(eq(session.token, token));
   expect(row).toMatchObject({ ipAddress: null, userAgent: null });

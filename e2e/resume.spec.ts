@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { makePdf } from "../test/make-pdf";
+import { signInAsNewUser } from "./session";
+
+test.beforeEach(async ({ context }) => void (await signInAsNewUser(context)));
 
 async function upload(page: Page, lines: string[]) {
   await page.goto("/");
@@ -21,7 +24,7 @@ test("upload, correct the draft, get a profile without the email", async ({ page
   await page.getByText("เพิ่มทักษะที่ระบบไม่พบ").click();
   await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
 
-  await expect(page).toHaveURL(/\/u\/jane-doe-[a-f0-9]{6}$/);
+  await expect(page).toHaveURL(/\/u\/jane-doe-[a-f0-9]{16}$/);
   await expect(page.getByRole("heading", { name: "Jane Doe" })).toBeVisible();
   for (const skill of ["React Native", "ภาวะผู้นำ", "Figma"]) {
     await expect(page.getByText(skill, { exact: true })).toBeVisible();
