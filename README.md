@@ -12,11 +12,16 @@
 
 1. สร้าง project ใน [Neon](https://console.neon.tech) เลือก region Singapore
 2. สร้าง OAuth client แบบ Web application ใน [Google Cloud](https://console.cloud.google.com/auth/clients) ใส่ redirect URI เป็น `http://127.0.0.1:3000/api/auth/callback/google` ถ้าแอปอยู่ในโหมด Testing ให้เพิ่มอีเมลตัวเองเป็น test user
-3. ใส่ค่าใน `.env.local` แล้วเปิดแอป
+3. ติดตั้ง และสร้างไฟล์ `.env.local`
 
 ```bash
 npm install
-cp .env.example .env.local   # คำอธิบายแต่ละค่าอยู่ในไฟล์
+cp .env.example .env.local
+```
+
+4. เปิด `.env.local` ใส่ค่าให้ครบ คำอธิบายอยู่ในไฟล์ แล้วเปิดแอป
+
+```bash
 npm run db:migrate           # สร้างตาราง ทำซ้ำเมื่อมี migration ใหม่
 npm run dev
 ```

@@ -182,3 +182,12 @@ test("a failed delete shows the error page, and trying again brings the page bac
   await page.getByRole("button", { name: "ลองใหม่" }).click();
   await expect(page.getByRole("link", { name: "เปิดหน้าโปรไฟล์" })).toBeVisible();
 });
+
+// Better Auth offers many more addresses. The app does not use them, and some accept data from anyone.
+test("only the return from Google is open", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  for (const path of ["sign-in/social", "sign-up/email", "update-user", "revoke-sessions"]) {
+    expect((await page.request.post(`/api/auth/${path}`, { data: { name: "x" } })).status(), path).toBe(404);
+  }
+  expect((await page.request.get("/api/auth/get-session")).status()).toBe(404);
+});

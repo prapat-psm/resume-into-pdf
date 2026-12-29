@@ -39,3 +39,9 @@ it("waits for a database that is slow to wake up", async () => {
     sleeping.close();
   }
 });
+
+it("gives up on a database that stops answering", async () => {
+  const started = Date.now();
+  await expect(db.$client.query("select pg_sleep(12)")).rejects.toThrow("timeout");
+  expect(Date.now() - started).toBeLessThan(11_500);
+}, 15_000);

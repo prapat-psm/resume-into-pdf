@@ -81,3 +81,13 @@ it("rejects an email that is too long for the database", async () => {
   expect((await createProfile({}, form("Jane", email))).error).toBe("อีเมลยาวเกิน 254 ตัวอักษร");
   expect(store.save).not.toHaveBeenCalled();
 });
+
+it("drops control characters from the name", async () => {
+  await createProfile({}, form("Ja\u0000ne", "jane@example.com"));
+  expect(store.save).toHaveBeenCalledWith("jane-id", expect.objectContaining({ name: "Jane" }));
+});
+
+it.each(["\u200b", "\u0000", " - "])("asks for a name that people can read, not %j", async (name) => {
+  expect((await createProfile({}, form(name, "jane@example.com"))).error).toBe("กรุณากรอกชื่อ");
+  expect(store.save).not.toHaveBeenCalled();
+});

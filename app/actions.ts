@@ -6,9 +6,13 @@ import { z } from "zod";
 import { getUserId } from "@/lib/auth";
 import { KEYWORDS } from "@/lib/keywords";
 import { profileStore } from "@/lib/profile-store";
+import { CONTROL } from "@/lib/thai";
 
 const Draft = z.object({
-  name: z.string().trim().min(1, "กรุณากรอกชื่อ").max(80, "ชื่อยาวเกิน 80 ตัวอักษร"),
+  name: z
+    .string()
+    .transform((name) => name.replace(CONTROL, "").trim())
+    .pipe(z.string().regex(/\p{L}/u, "กรุณากรอกชื่อ").max(80, "ชื่อยาวเกิน 80 ตัวอักษร")),
   email: z.email("อีเมลไม่ถูกต้อง").max(254, "อีเมลยาวเกิน 254 ตัวอักษร"),
   skills: z.array(z.enum(KEYWORDS.map(({ en }) => en), "มีทักษะที่ระบบไม่รู้จัก")),
 });

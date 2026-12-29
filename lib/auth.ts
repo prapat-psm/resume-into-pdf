@@ -14,19 +14,22 @@ const withoutTokens = async <T extends object>(account: T) => ({
 
 const createAuth = () =>
   betterAuth({
-    database: drizzleAdapter(db, { provider: "pg", schema }),
+    database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
     socialProviders: {
       google: {
         clientId: process.env.GOOGLE_CLIENT_ID ?? "",
         clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
       },
     },
-    session: { expiresIn: 30 * DAY },
+    session: { expiresIn: 30 * DAY, disableSessionRefresh: true },
+    // A person is their Google account, not their email: a company can give an old address to someone new.
+    account: { accountLinking: { enabled: false } },
     databaseHooks: {
       account: { create: { before: withoutTokens }, update: { before: withoutTokens } },
       session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }) } },
     },
-    onAPIError: { errorURL: "/?login=failed" },
+    // Thrown errors are logged by us, because Better Auth would print the whole failed query.
+    onAPIError: { errorURL: "/?login=failed", throw: true },
     // Only the message: the details of a database error can hold a session token or an email.
     logger: { log: (level, message) => console[level === "error" ? "error" : "warn"](`[auth] ${message.split("\n")[0]}`) },
     // No nextCookies() here: it also removes the cookie of an ended session while a form is being saved. That

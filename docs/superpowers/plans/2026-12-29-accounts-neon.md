@@ -50,7 +50,7 @@ drizzle/*.sql                        migration ที่ Drizzle สร้าง
 lib/db/schema.ts                     user, account, session, verification, profile
 lib/db/index.ts                      db
 lib/auth.ts                          ตั้งค่า Better Auth และ getUserId
-app/api/auth/[...all]/route.ts  รับผู้ใช้กลับจาก Google
+app/api/auth/callback/google/route.ts  รับผู้ใช้กลับจาก Google
 app/auth/actions.ts                  signIn, signOut
 lib/profile-store.ts                 เขียนใหม่ด้วย Drizzle
 test/accounts.ts                     newAccount() และ endSessions()
@@ -108,7 +108,7 @@ getPublic(slug: string): Promise<{ name: string; skills: string[] } | null>;
 
 ### Task 3: Login ด้วย Google
 
-**Files:** Create `lib/auth.ts`, `app/api/auth/[...all]/route.ts`, `app/auth/actions.ts`, `.env.example` · Test `lib/auth.dbtest.ts`
+**Files:** Create `lib/auth.ts`, `app/api/auth/callback/google/route.ts`, `app/auth/actions.ts`, `.env.example` · Test `lib/auth.dbtest.ts`
 
 **Interfaces:** Produces `getUserId(): Promise<string | null>`, `signIn(): Promise<void>`, `signOut(): Promise<void>`
 

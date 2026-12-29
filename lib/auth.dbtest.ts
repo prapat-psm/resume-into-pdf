@@ -1,10 +1,11 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { newAccount } from "@/test/accounts";
 
 let requestHeaders = new Headers();
 vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
 
+import { GET } from "@/app/api/auth/callback/google/route";
 import { getAuth, getUserId } from "./auth";
 import { db } from "./db";
 import { account, session } from "./db/schema";
@@ -88,21 +89,20 @@ async function signInWithGoogle(claims: { sub: string; email: string }) {
     returnHeaders: true,
   });
   const state = new URL(started.response.url!).searchParams.get("state");
-  const back = await getAuth().handler(
+  const back = await GET(
     new Request(`${process.env.BETTER_AUTH_URL}/api/auth/callback/google?code=from-google&state=${state}`, {
       headers: { cookie: cookiesOf(started.headers) },
     }),
   );
   expect(google).toHaveBeenCalledTimes(1);
-  expect(back.headers.get("location")).toBe("/");
-
   requestHeaders = new Headers({ cookie: cookiesOf(back.headers) });
-  return { userId: await getUserId(), setCookie: back.headers.get("set-cookie") };
+  return { userId: await getUserId(), location: back.headers.get("location"), setCookie: back.headers.get("set-cookie") };
 }
 
 it("signs a new person in when Google sends them back, and knows them the next time", async () => {
   const claims = { sub: crypto.randomUUID(), email: `${crypto.randomUUID()}@example.com` };
   const first = await signInWithGoogle(claims);
+  expect(first.location).toBe("/");
   expect(first.userId).toEqual(expect.any(String));
   expect(first.setCookie).toMatch(/session_token=[^;]+; Max-Age=2592000;.*HttpOnly/); // 30 days
 
@@ -110,4 +110,41 @@ it("signs a new person in when Google sends them back, and knows them the next t
   expect((await signInWithGoogle(claims)).userId).toBe(first.userId);
   const saved = await db.select().from(account).where(eq(account.accountId, claims.sub));
   expect(saved).toEqual([expect.objectContaining({ userId: first.userId, ...noTokens })]);
+});
+
+// A company can give a leaver's address to someone new. Their Google account is another person.
+it("does not open an account to another Google account with the same email", async () => {
+  const email = `${crypto.randomUUID()}@example.com`;
+  await signInWithGoogle({ sub: crypto.randomUUID(), email });
+  const newcomer = await signInWithGoogle({ sub: crypto.randomUUID(), email });
+  expect(newcomer.userId).toBeNull();
+  expect(newcomer.location).toMatch(/^\/\?login=failed/);
+});
+
+it("explains a sign-in that the database interrupts, and leaves nothing half made", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const claims = { sub: crypto.randomUUID(), email: `${crypto.randomUUID()}@example.com` };
+  // Refuses the session of this person only, so tests that run at the same time are not affected.
+  const name = sql.identifier(`refuse_${claims.sub}`);
+  await db.execute(sql`create function ${name}() returns trigger language plpgsql as $$ begin
+    if exists (select 1 from "user" where id = new.user_id and email = ${sql.raw(`'${claims.email}'`)}) then
+      raise exception 'refused';
+    end if;
+    return new;
+  end $$`);
+  await db.execute(sql`create trigger ${name} before insert on "session" for each row execute function ${name}()`);
+  const interrupted = await signInWithGoogle(claims).finally(() => db.execute(sql`drop function ${name} cascade`));
+  expect(interrupted.location).toMatch(/^\/\?login=failed/);
+  const logged = log.mock.calls.flat().map((part) => (part instanceof Error ? `${part.message} ${part.cause}` : String(part)));
+  expect(logged.join()).not.toMatch(/insert into|example\.com/);
+
+  expect((await signInWithGoogle(claims)).userId).toEqual(expect.any(String));
+});
+
+it("does not make a session last longer by using it", async () => {
+  const soon = new Date(Date.now() + 60_000);
+  await db.update(session).set({ expiresAt: soon }).where(eq(session.token, jane.token));
+  await getUserId();
+  const [row] = await db.select().from(session).where(eq(session.token, jane.token));
+  expect(row.expiresAt).toEqual(soon);
 });
