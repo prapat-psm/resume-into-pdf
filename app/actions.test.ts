@@ -69,9 +69,9 @@ it("deletes the signed-in account", async () => {
   expect(redirect).toHaveBeenCalledWith("/");
 });
 
-it("says that nothing was deleted when the session has ended", async () => {
+it("does not claim to know whether the account still exists when the session has ended", async () => {
   session.userId = null;
-  expect((await deleteAccount("jane-id")).error).toContain("ยังไม่ได้ลบ");
+  expect((await deleteAccount("jane-id")).error).toContain("อาจถูกลบไปแล้ว");
   expect(store.removeAccount).not.toHaveBeenCalled();
   expect(redirect).not.toHaveBeenCalled();
 });

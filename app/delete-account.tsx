@@ -11,7 +11,7 @@ async function confirmDelete(accountId: string): Promise<{ error?: string }> {
     return await deleteAccount(accountId);
   } catch (error) {
     unstable_rethrow(error); // redirect() works by throwing
-    return { error: "ลบไม่สำเร็จ ลองกดอีกครั้ง" };
+    return { error: "ระบบไม่ตอบกลับ ยังไม่แน่ใจว่าลบแล้วหรือไม่ ลองกดอีกครั้ง หรือโหลดหน้านี้ใหม่เพื่อตรวจ" };
   }
 }
 

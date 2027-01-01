@@ -109,14 +109,14 @@ test("keeps the draft when the server no longer knows the session", async ({ pag
   await expect(page.getByLabel("ชื่อ")).toHaveValue("Janet");
 });
 
-test("says so when a delete did not happen", async ({ page, context }) => {
+test("a delete without a session asks to check, and deletes nothing", async ({ page, context }) => {
   await signInAsNewUser(context);
   const mine = await createProfile(page, "Jane Doe");
   await page.goto("/");
   await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
   await context.clearCookies();
   await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
-  await expect(page.getByText("ยังไม่ได้ลบ")).toBeVisible();
+  await expect(page.getByText("อาจถูกลบไปแล้ว")).toBeVisible();
   expect((await page.goto(mine))?.status()).toBe(200);
 });
 
@@ -176,7 +176,7 @@ test("a failed delete says so, and trying again works", async ({ page, context }
   await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
   await context.setOffline(true);
   await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
-  await expect(page.getByText("ลบไม่สำเร็จ")).toBeVisible();
+  await expect(page.getByText("ยังไม่แน่ใจว่าลบแล้ว")).toBeVisible();
 
   await context.setOffline(false);
   await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
@@ -191,6 +191,32 @@ test("shows which account is signed in, and lets it be deleted before a profile 
   await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
   await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
   await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+});
+
+test("a second tab does not say that a deleted account still exists", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  const second = await context.newPage();
+  for (const tab of [page, second]) {
+    await tab.goto("/");
+    await tab.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
+  }
+  await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
+  await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+  await second.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
+  await expect(second.getByText("อาจถูกลบไปแล้ว")).toBeVisible();
+});
+
+test("going forward after a delete does not show the old profile", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  await createProfile(page, "Jane Doe");
+  await page.goBack();
+  await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
+  await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
+  await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/u\//);
+  await expect(page.getByRole("heading", { name: "ไม่พบหน้านี้" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jane Doe" })).toHaveCount(0);
 });
 
 test("a long email does not make a phone scroll sideways", async ({ page, context }) => {

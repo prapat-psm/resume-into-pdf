@@ -45,11 +45,13 @@ export async function createProfile(
 
 export async function deleteAccount(shownTo: string): Promise<{ error?: string }> {
   const userId = await getUserId();
-  if (!userId) return { error: "ยังไม่ได้ลบ เพราะหมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่ในแท็บอื่น แล้วกดลบอีกครั้ง" };
+  // Deleting also ends the session, so this can be a second tab: signing in again would create a new account.
+  if (!userId) return { error: "ไม่ได้เข้าสู่ระบบแล้ว บัญชีนี้อาจถูกลบไปแล้ว โหลดหน้านี้ใหม่เพื่อตรวจ" };
   if (userId !== shownTo) {
     return { error: "ยังไม่ได้ลบ เพราะตอนนี้เข้าสู่ระบบด้วยบัญชีอื่น โหลดหน้านี้ใหม่เพื่อดูว่าเป็นบัญชีไหน" };
   }
 
   await profileStore.removeAccount(userId);
+  revalidatePath("/", "layout"); // so going forward does not show the deleted profile
   redirect("/");
 }
