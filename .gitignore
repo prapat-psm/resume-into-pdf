@@ -51,3 +51,6 @@ next-env.d.ts
 
 # ai-review scratch
 .ai-review/
+
+# which Neon project this folder uses
+.neon
