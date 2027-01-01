@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "./db";
 import { safeDatabaseError } from "./db/error";
-import { profile } from "./db/schema";
+import { profile, user } from "./db/schema";
 import type { ProfileDraft } from "./parse";
 
 export type Profile = ProfileDraft & { slug: string };
@@ -51,8 +51,9 @@ export function createProfileStore(database: Pick<typeof db, "select" | "insert"
       return own ?? null;
     },
 
-    async remove(ownerId: string): Promise<void> {
-      await run(database.delete(profile).where(eq(profile.ownerId, ownerId)));
+    /** Removes the person, not only the profile: the database then removes all that belongs to them. */
+    async removeAccount(ownerId: string): Promise<void> {
+      await run(database.delete(user).where(eq(user.id, ownerId)));
     },
 
     /** For anyone with the link, so it never selects the email. */

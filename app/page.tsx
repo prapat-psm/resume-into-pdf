@@ -1,14 +1,15 @@
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { getUserId } from "@/lib/auth";
+import { getUser } from "@/lib/auth";
 import { profileStore } from "@/lib/profile-store";
 import { signIn, signOut } from "./auth/actions";
+import { DeleteAccount } from "./delete-account";
 import { ErrorMessage } from "./error-message";
-import { MyProfile } from "./my-profile";
 import { ResumeForm } from "./upload-form";
 
 export default async function Home({ searchParams }: PageProps<"/">) {
-  const userId = await getUserId();
-  const profile = userId && (await profileStore.getOwn(userId));
+  const user = await getUser();
+  const profile = user && (await profileStore.getOwn(user.id));
   const loginFailed = (await searchParams).login === "failed";
 
   return (
@@ -25,15 +26,31 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           <span className="marked">PostgreSQL</span> ดูแลทีมสี่คน มี<span className="marked">ภาวะผู้นำ</span>
         </p>
       </div>
-      {userId ? (
+      {user ? (
         <div>
-          {profile && <MyProfile slug={profile.slug} />}
-          <ResumeForm />
-          <form action={signOut} className="mt-4">
-            <Button type="submit" variant="ghost" className="-ml-4">
+          <form action={signOut} className="mb-6 flex items-center justify-between gap-4 border-b pb-3">
+            <p className="min-w-0 text-sm break-words text-muted-foreground">
+              เข้าสู่ระบบด้วย <span className="text-foreground">{user.email}</span>
+            </p>
+            <Button type="submit" variant="ghost">
               ออกจากระบบ
             </Button>
           </form>
+          {profile && (
+            <section aria-label="โปรไฟล์ของฉัน" className="mb-6 grid gap-2">
+              <Link
+                href={`/u/${profile.slug}`}
+                className="justify-self-start font-medium text-primary underline underline-offset-4"
+              >
+                เปิดหน้าโปรไฟล์
+              </Link>
+              <p className="text-sm text-muted-foreground">อัปโหลดใหม่จะแทนที่ข้อมูลเดิม ลิงก์เดิมยังใช้ได้</p>
+            </section>
+          )}
+          <ResumeForm accountId={user.id} />
+          <div className="mt-4">
+            <DeleteAccount accountId={user.id} />
+          </div>
         </div>
       ) : (
         <SignIn failed={loginFailed} />

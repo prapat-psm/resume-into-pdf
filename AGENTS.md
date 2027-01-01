@@ -41,10 +41,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 | `lib/thai.ts` | ซ่อมข้อความไทยที่เพี้ยนจาก PDF |
 | `lib/parse.ts` | ข้อความเป็น draft |
 | `lib/db/schema.ts` | ตารางทั้งหมด `drizzle/` สร้างจากไฟล์นี้ ห้ามแก้ migration ที่ใช้ไปแล้ว |
-| `lib/auth.ts` | ตั้งค่า Better Auth และ `getUserId` |
+| `lib/auth.ts` | ตั้งค่า Better Auth `getUser` และ `getUserId` |
+| `neon.ts` | ตั้งค่า Neon ใช้กับ `npx neon@latest deploy` เท่านั้น แอปไม่ได้เรียก |
 | `lib/profile-store.ts` | ที่เดียวที่อ่านและเขียนโปรไฟล์ |
 | `app/api/parse/route.ts` | รับ PDF คืน draft |
-| `app/actions.ts` | ตรวจ บันทึก และลบ profile |
+| `app/actions.ts` | ตรวจและบันทึก profile, ลบบัญชี |
 | `app/auth/actions.ts` | login และ logout |
 | `scripts/ai-review/` | นับรอบและจัดตารางของ AI review |
 
@@ -56,7 +57,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - ไม่เก็บไฟล์ PDF และห้าม commit เรซูเม่ของคนจริง repo นี้เป็น public
 - ข้อความจาก PDF ต้องผ่าน `repairThai` ก่อนใช้
 - Database ไม่ได้กันสิทธิ์ให้ ทุก function ใน `lib/profile-store.ts` จึงต้องรับ `ownerId` และกรองด้วย `ownerId` ยกเว้น `getPublic` ที่คืนแค่ชื่อกับทักษะ เพิ่ม function ใหม่ต้องมี test สองบัญชี
-- `ownerId` มาจาก `getUserId()` เท่านั้น ห้ามรับจากฟอร์มหรือ URL
+- `ownerId` มาจาก `getUserId()` เท่านั้น ห้ามรับจากฟอร์มหรือ URL ส่วน `shownTo` ใน `app/actions.ts` มีไว้เทียบว่ายังเป็นบัญชีเดิมเท่านั้น
 - ห้ามส่ง error ของ Drizzle ออกไปตรง ๆ เพราะมีค่าใน query เช่น email ให้ผ่าน `safeDatabaseError`
 - ความลับอยู่ใน `.env.local` เท่านั้น ห้ามตั้งชื่อขึ้นต้นด้วย `NEXT_PUBLIC_`
 - ห้าม import `lib/profile-store.ts`, `lib/auth.ts` และ `lib/db` ใน client component

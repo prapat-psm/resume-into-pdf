@@ -22,6 +22,12 @@ export async function newAccount() {
   return { id: user.id, email: user.email, token, headers, cookies };
 }
 
+/** Signs an existing account in again, as in another tab. */
+export async function signInAgain(userId: string) {
+  const { test } = await auth.$context;
+  return (await test.login({ userId })).cookies;
+}
+
 /** What happens when a session runs out: the browser still has the cookie, the server no longer knows it. */
 export async function endSessions(userId: string) {
   await db.delete(schema.session).where(eq(schema.session.userId, userId));

@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const { store, session, redirect, revalidatePath } = vi.hoisted(() => ({
-  store: { save: vi.fn(async () => ({ slug: "jane-abc123" })), remove: vi.fn() },
+  store: { save: vi.fn(async () => ({ slug: "jane-abc123" })), removeAccount: vi.fn() },
   session: { userId: "jane-id" as string | null },
   redirect: vi.fn(),
   revalidatePath: vi.fn(),
@@ -11,7 +11,7 @@ vi.mock("@/lib/profile-store", () => ({ profileStore: store }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect }));
 
-import { createProfile, deleteProfile } from "./actions";
+import { createProfile, deleteAccount } from "./actions";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -27,30 +27,30 @@ function form(name: string, email: string, skills = ["React"]) {
 }
 
 it("rejects invalid input without saving", async () => {
-  expect((await createProfile({}, form("", "bad"))).error).toBeTruthy();
+  expect((await createProfile("jane-id", {}, form("", "bad"))).error).toBeTruthy();
   expect(store.save).not.toHaveBeenCalled();
 });
 
 it("saves and redirects to the profile", async () => {
-  await createProfile({}, form("Jane", "jane@example.com"));
+  await createProfile("jane-id", {}, form("Jane", "jane@example.com"));
   expect(store.save).toHaveBeenCalledWith("jane-id", { name: "Jane", email: "jane@example.com", skills: ["React"] });
   expect(revalidatePath).toHaveBeenCalledWith("/");
   expect(redirect).toHaveBeenCalledWith("/u/jane-abc123");
 });
 
 it("rejects a skill that is not in the dictionary", async () => {
-  expect((await createProfile({}, form("Jane", "jane@example.com", ["<script>"]))).error).toBeTruthy();
+  expect((await createProfile("jane-id", {}, form("Jane", "jane@example.com", ["<script>"]))).error).toBeTruthy();
   expect(store.save).not.toHaveBeenCalled();
 });
 
 it("saves a profile with no skills", async () => {
-  await createProfile({}, form("Jane", "jane@example.com", []));
+  await createProfile("jane-id", {}, form("Jane", "jane@example.com", []));
   expect(store.save).toHaveBeenCalledWith("jane-id", { name: "Jane", email: "jane@example.com", skills: [] });
 });
 
 it("asks to sign in again when the session has ended", async () => {
   session.userId = null;
-  expect(await createProfile({}, form("Jane", "jane@example.com"))).toEqual({
+  expect(await createProfile("jane-id", {}, form("Jane", "jane@example.com"))).toEqual({
     error: "หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่ในแท็บอื่น แล้วกดสร้างอีกครั้ง",
   });
   expect(store.save).not.toHaveBeenCalled();
@@ -59,35 +59,45 @@ it("asks to sign in again when the session has ended", async () => {
 it("takes the owner from the session, not from the form", async () => {
   const data = form("Jane", "jane@example.com");
   data.set("ownerId", "someone-else");
-  await createProfile({}, data);
+  await createProfile("jane-id", {}, data);
   expect(store.save).toHaveBeenCalledWith("jane-id", expect.not.objectContaining({ ownerId: expect.anything() }));
 });
 
-it("deletes the profile of the signed-in account", async () => {
-  await deleteProfile();
-  expect(store.remove).toHaveBeenCalledWith("jane-id");
+it("deletes the signed-in account", async () => {
+  await deleteAccount("jane-id");
+  expect(store.removeAccount).toHaveBeenCalledWith("jane-id");
   expect(redirect).toHaveBeenCalledWith("/");
 });
 
 it("says that nothing was deleted when the session has ended", async () => {
   session.userId = null;
-  expect((await deleteProfile()).error).toContain("ยังไม่ได้ลบ");
-  expect(store.remove).not.toHaveBeenCalled();
+  expect((await deleteAccount("jane-id")).error).toContain("ยังไม่ได้ลบ");
+  expect(store.removeAccount).not.toHaveBeenCalled();
   expect(redirect).not.toHaveBeenCalled();
 });
 
 it("rejects an email that is too long for the database", async () => {
   const email = `${"a".repeat(60)}@${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(60)}.${"e".repeat(20)}.com`;
-  expect((await createProfile({}, form("Jane", email))).error).toBe("อีเมลยาวเกิน 254 ตัวอักษร");
+  expect((await createProfile("jane-id", {}, form("Jane", email))).error).toBe("อีเมลยาวเกิน 254 ตัวอักษร");
   expect(store.save).not.toHaveBeenCalled();
 });
 
 it("drops control characters from the name", async () => {
-  await createProfile({}, form("Ja\u0000ne", "jane@example.com"));
+  await createProfile("jane-id", {}, form("Ja\u0000ne", "jane@example.com"));
   expect(store.save).toHaveBeenCalledWith("jane-id", expect.objectContaining({ name: "Jane" }));
 });
 
 it.each(["\u200b", "\u0000", " - "])("asks for a name that people can read, not %j", async (name) => {
-  expect((await createProfile({}, form(name, "jane@example.com"))).error).toBe("กรุณากรอกชื่อ");
+  expect((await createProfile("jane-id", {}, form(name, "jane@example.com"))).error).toBe("กรุณากรอกชื่อ");
   expect(store.save).not.toHaveBeenCalled();
+});
+
+// Someone can switch accounts in another tab while this page still shows the first one.
+it("does not save or delete when another account has signed in since the page was opened", async () => {
+  session.userId = "somchai-id";
+  expect((await createProfile("jane-id", {}, form("Jane", "jane@example.com"))).error).toContain("บัญชีอื่น");
+  expect((await deleteAccount("jane-id")).error).toContain("บัญชีอื่น");
+  expect(store.save).not.toHaveBeenCalled();
+  expect(store.removeAccount).not.toHaveBeenCalled();
+  expect(redirect).not.toHaveBeenCalled();
 });

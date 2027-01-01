@@ -1,6 +1,9 @@
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { beforeEach, expect, it } from "vitest";
 import { newAccount } from "@/test/accounts";
+import { db } from "./db";
+import { account, session, user } from "./db/schema";
 import { createProfileStore, profileStore } from "./profile-store";
 
 const draft = { name: "Jane Doe", email: "jane@example.com", skills: ["React"] };
@@ -51,16 +54,27 @@ it("keeps two accounts apart", async () => {
   expect(other.slug).not.toBe(slug);
   expect(await profileStore.getOwn(jane)).toEqual({ ...draft, slug });
 
-  await profileStore.remove(somchai);
+  await profileStore.removeAccount(somchai);
   expect(await profileStore.getOwn(somchai)).toBeNull();
   expect(await profileStore.getOwn(jane)).toEqual({ ...draft, slug });
 });
 
-it("removes the profile and its public page", async () => {
+it("removes everything kept about the account, and only that account", async () => {
+  const somchai = (await newAccount()).id;
+  for (const userId of [jane, somchai]) {
+    await db.insert(account).values({ id: userId, userId, accountId: userId, providerId: "google" });
+  }
   const { slug } = await profileStore.save(jane, draft);
-  await profileStore.remove(jane);
+  await profileStore.removeAccount(jane);
   expect(await profileStore.getOwn(jane)).toBeNull();
   expect(await profileStore.getPublic(slug)).toBeNull();
+  const left = async (id: string) => [
+    await db.$count(user, eq(user.id, id)),
+    await db.$count(account, eq(account.userId, id)),
+    await db.$count(session, eq(session.userId, id)),
+  ];
+  expect(await left(jane)).toEqual([0, 0, 0]);
+  expect(await left(somchai)).toEqual([1, 1, 1]);
 });
 
 it.each(["../secret", "missing", "a".repeat(300), "%", "\0"])("finds nothing for the slug %j", async (slug) => {

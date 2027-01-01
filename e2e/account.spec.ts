@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { makePdf } from "../test/make-pdf";
-import { endSessions } from "../test/accounts";
+import { endSessions, newAccount, signInAgain } from "../test/accounts";
 import { signInAsNewUser } from "./session";
 
 async function readResume(page: Page, name: string) {
@@ -66,7 +66,7 @@ test("a new upload replaces the profile and keeps the link", async ({ page, cont
   await expect(page.getByRole("heading", { name: "Janet Smith" })).toBeVisible();
 });
 
-test("deleting removes only the user's own profile", async ({ page, context, browser, baseURL }) => {
+test("deleting removes only the user's own account", async ({ page, context, browser, baseURL }) => {
   await signInAsNewUser(context);
   const mine = await createProfile(page, "Jane Doe");
   const otherContext = await browser.newContext({ baseURL });
@@ -74,10 +74,10 @@ test("deleting removes only the user's own profile", async ({ page, context, bro
   const theirs = await createProfile(await otherContext.newPage(), "Somchai Jaidee");
 
   await page.goto("/");
-  await page.getByRole("button", { name: "ลบข้อมูลของฉัน" }).click();
-  await page.getByRole("button", { name: "ยืนยันลบข้อมูล" }).click();
-  await expect(page.getByRole("button", { name: "ลบข้อมูลของฉัน" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "เปิดหน้าโปรไฟล์" })).toHaveCount(0);
+  await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
+  await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
+  await expect(page.getByRole("button", { name: "ลบบัญชีและข้อมูล" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
 
   expect((await page.goto(mine))?.status()).toBe(404);
   expect((await page.goto(theirs))?.status()).toBe(200);
@@ -85,7 +85,7 @@ test("deleting removes only the user's own profile", async ({ page, context, bro
 });
 
 test("keeps the draft when the session ends before saving", async ({ page, context }) => {
-  await signInAsNewUser(context);
+  const userId = await signInAsNewUser(context);
   await readResume(page, "Jane Doe");
   await page.getByLabel("ชื่อ").fill("Janet");
   await context.clearCookies();
@@ -94,7 +94,7 @@ test("keeps the draft when the session ends before saving", async ({ page, conte
   await expect(page.getByLabel("ชื่อ")).toHaveValue("Janet");
 
   // The advice in the message has to work: sign in elsewhere, then press the button again.
-  await signInAsNewUser(context);
+  await context.addCookies(await signInAgain(userId));
   await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
   await expect(page.getByRole("heading", { name: "Janet" })).toBeVisible();
 });
@@ -113,9 +113,9 @@ test("says so when a delete did not happen", async ({ page, context }) => {
   await signInAsNewUser(context);
   const mine = await createProfile(page, "Jane Doe");
   await page.goto("/");
-  await page.getByRole("button", { name: "ลบข้อมูลของฉัน" }).click();
+  await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
   await context.clearCookies();
-  await page.getByRole("button", { name: "ยืนยันลบข้อมูล" }).click();
+  await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
   await expect(page.getByText("ยังไม่ได้ลบ")).toBeVisible();
   expect((await page.goto(mine))?.status()).toBe(200);
 });
@@ -160,27 +160,56 @@ test("backing out of a delete keeps the profile", async ({ page, context }) => {
   const mine = await createProfile(page, "Jane Doe");
 
   await page.goto("/");
-  await page.getByRole("button", { name: "ลบข้อมูลของฉัน" }).click();
-  await expect(page.getByText("ลบแล้วกู้คืนไม่ได้")).toBeVisible();
+  await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
+  await expect(page.getByText("กู้คืนไม่ได้")).toBeVisible();
   await page.getByRole("button", { name: "ไม่ลบ" }).click();
-  await expect(page.getByRole("button", { name: "ยืนยันลบข้อมูล" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "ลบข้อมูลของฉัน" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ยืนยันลบบัญชี" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "ลบบัญชีและข้อมูล" })).toBeVisible();
   expect((await page.goto(mine))?.status()).toBe(200);
 });
 
-test("a failed delete shows the error page, and trying again brings the page back", async ({ page, context }) => {
+test("a failed delete says so, and trying again works", async ({ page, context }) => {
   await signInAsNewUser(context);
   await createProfile(page, "Jane Doe");
 
   await page.goto("/");
-  await page.getByRole("button", { name: "ลบข้อมูลของฉัน" }).click();
+  await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
   await context.setOffline(true);
-  await page.getByRole("button", { name: "ยืนยันลบข้อมูล" }).click();
-  await expect(page.getByRole("heading", { name: "เปิดหน้านี้ไม่ได้ชั่วคราว" })).toBeVisible();
+  await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
+  await expect(page.getByText("ลบไม่สำเร็จ")).toBeVisible();
 
   await context.setOffline(false);
-  await page.getByRole("button", { name: "ลองใหม่" }).click();
-  await expect(page.getByRole("link", { name: "เปิดหน้าโปรไฟล์" })).toBeVisible();
+  await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
+  await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+});
+
+test("shows which account is signed in, and lets it be deleted before a profile exists", async ({ page, context }) => {
+  const { email, cookies } = await newAccount();
+  await context.addCookies(cookies);
+  await page.goto("/");
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
+  await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
+  await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+});
+
+test("a tab opened by one account does not change another", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  const theirs = await createProfile(page, "Somchai Jaidee");
+  const somchai = await context.cookies();
+
+  await signInAsNewUser(context);
+  await readResume(page, "Jane Doe");
+  await context.addCookies(somchai); // switched in another tab
+  await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
+  await expect(page.getByText("บัญชีอื่น")).toBeVisible();
+  await expect(page.getByLabel("ชื่อ")).toHaveValue("Jane Doe");
+  await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
+  await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
+  await expect(page.getByText("ยังไม่ได้ลบ")).toBeVisible();
+
+  await page.goto(theirs);
+  await expect(page.getByRole("heading", { name: "Somchai Jaidee" })).toBeVisible();
 });
 
 // Better Auth offers many more addresses. The app does not use them, and some accept data from anyone.
