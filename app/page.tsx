@@ -29,7 +29,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       {user ? (
         <div>
           <form action={signOut} className="mb-6 flex items-center justify-between gap-4 border-b pb-3">
-            <p className="min-w-0 text-sm break-words text-muted-foreground">
+            <p className="min-w-0 text-sm wrap-anywhere text-muted-foreground">
               เข้าสู่ระบบด้วย <span className="text-foreground">{user.email}</span>
             </p>
             <Button type="submit" variant="ghost">

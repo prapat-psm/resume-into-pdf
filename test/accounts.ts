@@ -15,9 +15,9 @@ const auth = betterAuth({
 });
 
 /** Creates an account and signs it in without Google, which only works with the local database. */
-export async function newAccount() {
+export async function newAccount(email = `${crypto.randomUUID()}@example.com`) {
   const { test } = await auth.$context;
-  const user = await test.saveUser(test.createUser({ email: `${crypto.randomUUID()}@example.com` }));
+  const user = await test.saveUser(test.createUser({ email }));
   const { token, headers, cookies } = await test.login({ userId: user.id });
   return { id: user.id, email: user.email, token, headers, cookies };
 }

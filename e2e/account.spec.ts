@@ -193,6 +193,14 @@ test("shows which account is signed in, and lets it be deleted before a profile 
   await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
 });
 
+test("a long email does not make a phone scroll sideways", async ({ page, context }) => {
+  const { cookies } = await newAccount(`${crypto.randomUUID().replaceAll("-", "")}averylongname@example.com`);
+  await context.addCookies(cookies);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test("a tab opened by one account does not change another", async ({ page, context }) => {
   await signInAsNewUser(context);
   const theirs = await createProfile(page, "Somchai Jaidee");
