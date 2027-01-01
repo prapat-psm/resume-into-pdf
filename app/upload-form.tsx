@@ -13,13 +13,13 @@ import { MAX_PDF_BYTES, PDF_TOO_LARGE } from "@/lib/upload-limit";
 import { createProfile } from "./actions";
 import { ErrorMessage } from "./error-message";
 
-export function ResumeForm() {
+export function ResumeForm({ accountId }: { accountId: string }) {
   const [draft, setDraft] = useState<ProfileDraft>();
 
   return (
     <section className="rounded-md border bg-card p-6 md:p-8">
       {draft ? (
-        <ReviewDraft draft={draft} onRestart={() => setDraft(undefined)} />
+        <ReviewDraft accountId={accountId} draft={draft} onRestart={() => setDraft(undefined)} />
       ) : (
         <UploadResume onDraft={setDraft} />
       )}
@@ -76,17 +76,29 @@ function UploadResume({ onDraft }: { onDraft: (draft: ProfileDraft) => void }) {
   );
 }
 
-async function saveDraft(prev: { error?: string }, form: FormData): Promise<{ error?: string }> {
+async function saveDraft(
+  accountId: string,
+  prev: { error?: string },
+  form: FormData,
+): Promise<{ error?: string }> {
   try {
-    return await createProfile(prev, form);
+    return await createProfile(accountId, prev, form);
   } catch (error) {
     unstable_rethrow(error); // redirect() works by throwing
     return { error: "บันทึกไม่สำเร็จ ข้อมูลที่แก้ไว้ยังอยู่ ลองกดอีกครั้ง" };
   }
 }
 
-function ReviewDraft({ draft, onRestart }: { draft: ProfileDraft; onRestart: () => void }) {
-  const [state, submit, saving] = useActionState(saveDraft, {});
+function ReviewDraft({
+  accountId,
+  draft,
+  onRestart,
+}: {
+  accountId: string;
+  draft: ProfileDraft;
+  onRestart: () => void;
+}) {
+  const [state, submit, saving] = useActionState(saveDraft.bind(null, accountId), {});
   // Controlled, because React resets a form's own fields after an action, also when it returns an error.
   const [name, setName] = useState(draft.name);
   const [email, setEmail] = useState(draft.email);

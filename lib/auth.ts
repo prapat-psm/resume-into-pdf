@@ -41,13 +41,17 @@ let auth: ReturnType<typeof createAuth> | undefined;
 /** Made on first use, because the settings are not there yet while the app is being built. */
 export const getAuth = () => (auth ??= createAuth());
 
-/** The signed-in account, or null. Throws when the database is down: that does not mean the user is signed out. */
-export async function getUserId(): Promise<string | null> {
+/** The signed-in account, or null. The email is for its owner only. Throws when the database is down: that does not mean the user is signed out. */
+export async function getUser(): Promise<{ id: string; email: string } | null> {
   const requestHeaders = await headers();
   const session = await getAuth()
     .api.getSession({ headers: requestHeaders })
     .catch((error) => {
       throw safeDatabaseError(error);
     });
-  return session?.user.id ?? null;
+  return session && { id: session.user.id, email: session.user.email };
+}
+
+export async function getUserId(): Promise<string | null> {
+  return (await getUser())?.id ?? null;
 }

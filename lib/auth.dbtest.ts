@@ -6,7 +6,7 @@ let requestHeaders = new Headers();
 vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
 
 import { GET } from "@/app/api/auth/callback/google/route";
-import { getAuth, getUserId } from "./auth";
+import { getAuth, getUser, getUserId } from "./auth";
 import { db } from "./db";
 import { account, session } from "./db/schema";
 
@@ -22,6 +22,7 @@ afterEach(() => {
 
 it("returns the id of the signed-in account", async () => {
   expect(await getUserId()).toBe(jane.id);
+  expect(await getUser()).toEqual({ id: jane.id, email: jane.email });
 });
 
 it("returns null when nobody is signed in", async () => {

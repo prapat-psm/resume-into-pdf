@@ -15,11 +15,17 @@ const auth = betterAuth({
 });
 
 /** Creates an account and signs it in without Google, which only works with the local database. */
-export async function newAccount() {
+export async function newAccount(email = `${crypto.randomUUID()}@example.com`) {
   const { test } = await auth.$context;
-  const user = await test.saveUser(test.createUser({ email: `${crypto.randomUUID()}@example.com` }));
+  const user = await test.saveUser(test.createUser({ email }));
   const { token, headers, cookies } = await test.login({ userId: user.id });
   return { id: user.id, email: user.email, token, headers, cookies };
+}
+
+/** Signs an existing account in again, as in another tab. */
+export async function signInAgain(userId: string) {
+  const { test } = await auth.$context;
+  return (await test.login({ userId })).cookies;
 }
 
 /** What happens when a session runs out: the browser still has the cookie, the server no longer knows it. */

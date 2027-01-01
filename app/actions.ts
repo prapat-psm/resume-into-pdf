@@ -17,9 +17,19 @@ const Draft = z.object({
   skills: z.array(z.enum(KEYWORDS.map(({ en }) => en), "มีทักษะที่ระบบไม่รู้จัก")),
 });
 
-export async function createProfile(_prev: { error?: string }, form: FormData): Promise<{ error?: string }> {
+// shownTo is the account the page was opened with. It is only compared, never used as the owner: someone can
+// switch accounts in another tab, and then this page would change a profile it does not show.
+
+export async function createProfile(
+  shownTo: string,
+  _prev: { error?: string },
+  form: FormData,
+): Promise<{ error?: string }> {
   const userId = await getUserId();
   if (!userId) return { error: "หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่ในแท็บอื่น แล้วกดสร้างอีกครั้ง" };
+  if (userId !== shownTo) {
+    return { error: "ยังไม่ได้บันทึก เพราะตอนนี้เข้าสู่ระบบด้วยบัญชีอื่น กลับไปใช้บัญชีเดิมในแท็บอื่นแล้วกดสร้างอีกครั้ง หรือโหลดหน้านี้ใหม่เพื่อใช้บัญชีนี้ (ต้องอัปโหลดใหม่)" };
+  }
 
   const draft = Draft.safeParse({
     name: form.get("name"),
@@ -33,10 +43,15 @@ export async function createProfile(_prev: { error?: string }, form: FormData): 
   redirect(`/u/${slug}`);
 }
 
-export async function deleteProfile(): Promise<{ error?: string }> {
+export async function deleteAccount(shownTo: string): Promise<{ error?: string }> {
   const userId = await getUserId();
-  if (!userId) return { error: "ยังไม่ได้ลบ เพราะหมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่ในแท็บอื่น แล้วกดลบอีกครั้ง" };
+  // Deleting also ends the session, so this can be a second tab: signing in again would create a new account.
+  if (!userId) return { error: "ไม่ได้เข้าสู่ระบบแล้ว บัญชีนี้อาจถูกลบไปแล้ว โหลดหน้านี้ใหม่เพื่อตรวจ" };
+  if (userId !== shownTo) {
+    return { error: "ยังไม่ได้ลบ เพราะตอนนี้เข้าสู่ระบบด้วยบัญชีอื่น โหลดหน้านี้ใหม่เพื่อดูว่าเป็นบัญชีไหน" };
+  }
 
-  await profileStore.remove(userId);
+  await profileStore.removeAccount(userId);
+  revalidatePath("/", "layout"); // so going forward does not show the deleted profile
   redirect("/");
 }
