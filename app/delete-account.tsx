@@ -35,7 +35,7 @@ export function DeleteAccount({ accountId }: { accountId: string }) {
       <Button type="submit" variant="outline" disabled={deleting}>
         {deleting ? "กำลังลบ…" : "ยืนยันลบบัญชี"}
       </Button>
-      <Button type="button" variant="ghost" autoFocus onClick={() => setConfirming(false)}>
+      <Button type="button" variant="ghost" autoFocus disabled={deleting} onClick={() => setConfirming(false)}>
         ไม่ลบ
       </Button>
     </form>

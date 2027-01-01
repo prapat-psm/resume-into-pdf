@@ -206,6 +206,39 @@ test("a second tab does not say that a deleted account still exists", async ({ p
   await expect(second.getByText("อาจถูกลบไปแล้ว")).toBeVisible();
 });
 
+test("a draft from before the account was deleted says how to go on", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  await readResume(page, "Jane Doe");
+  const second = await context.newPage();
+  await second.goto("/");
+  await second.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
+  await second.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
+  await expect(second.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+
+  await signInAsNewUser(context); // the same person gets a new account
+  await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
+  await expect(page.getByText("โหลดหน้านี้ใหม่เพื่อใช้บัญชีนี้")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("ไฟล์ PDF")).toBeVisible();
+});
+
+test("a delete that has started cannot look cancelled", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  await page.goto("/");
+  await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("/", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "ยืนยันลบบัญชี" }).click();
+  await expect(page.getByRole("button", { name: "กำลังลบ" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "ไม่ลบ" })).toBeDisabled();
+  answer();
+  await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+});
+
 test("going forward after a delete does not show the old profile", async ({ page, context }) => {
   await signInAsNewUser(context);
   await createProfile(page, "Jane Doe");
