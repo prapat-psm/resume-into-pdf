@@ -44,3 +44,8 @@ it.each(["Contact", "ติดต่อ", "ข้อมูลส่วนตั�
 it("drops a name label that has no colon", () => {
   expect(parseResume("ชื่อ สมชาย ใจดี").name).toBe("สมชาย ใจดี");
 });
+
+// Postgres refuses to store a NUL, and nobody can see one to remove it.
+it("drops control characters that a PDF puts inside a word", () => {
+  expect(parseResume("Ja\u0000ne\u0007 Doe\njane@example.com").name).toBe("Jane Doe");
+});

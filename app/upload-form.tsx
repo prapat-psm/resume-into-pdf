@@ -2,7 +2,6 @@
 
 import { unstable_rethrow } from "next/navigation";
 import { useActionState, useState } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -10,7 +9,9 @@ import { Label } from "@/components/ui/label";
 import { keywordLabel } from "@/lib/keyword-label";
 import { KEYWORDS, type Keyword } from "@/lib/keywords";
 import type { ProfileDraft } from "@/lib/parse";
+import { MAX_PDF_BYTES, PDF_TOO_LARGE } from "@/lib/upload-limit";
 import { createProfile } from "./actions";
+import { ErrorMessage } from "./error-message";
 
 export function ResumeForm() {
   const [draft, setDraft] = useState<ProfileDraft>();
@@ -33,6 +34,8 @@ function UploadResume({ onDraft }: { onDraft: (draft: ProfileDraft) => void }) {
   async function upload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = new FormData(event.currentTarget);
+    const file = body.get("file");
+    if (file instanceof File && file.size > MAX_PDF_BYTES) return setError(PDF_TOO_LARGE);
     setError("");
     setReading(true);
     try {
@@ -187,14 +190,5 @@ function SkillList({
         );
       })}
     </ul>
-  );
-}
-
-function ErrorMessage({ text }: { text?: string }) {
-  if (!text) return null;
-  return (
-    <Alert variant="destructive">
-      <AlertDescription>{text}</AlertDescription>
-    </Alert>
   );
 }

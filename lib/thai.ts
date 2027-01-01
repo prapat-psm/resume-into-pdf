@@ -6,10 +6,15 @@ const PRIVATE_USE_THAI =
   "\u0E10\u0E34\u0E35\u0E36\u0E37\u0E48\u0E49\u0E4A\u0E4B\u0E4C\u0E48\u0E49\u0E4A\u0E4B" +
   "\u0E4C\u0E0D\u0E31\u0E4D\u0E47\u0E48\u0E49\u0E4A\u0E4B\u0E4C\u0E38\u0E39\u0E3A";
 
-/** Turns Thai extracted from a PDF back into the text a person would type. */
+/** Everything in Unicode's control group, except tab, new line and carriage return. */
+export const CONTROL = /(?![\t\n\r])\p{Cc}/gu;
+
+/** Turns text extracted from a PDF back into what a person would type. */
 export function repairThai(text: string): string {
   return (
     text
+      // Invisible control characters, except tab and new line. Postgres refuses to store a NUL.
+      .replace(CONTROL, "")
       // Zero-width spaces mark Thai word breaks and hide a match.
       .replace(/\u200B/g, "")
       .replace(/[\uF700-\uF71A]/g, (char) => PRIVATE_USE_THAI[char.charCodeAt(0) - 0xf700])

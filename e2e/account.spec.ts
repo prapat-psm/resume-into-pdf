@@ -1,0 +1,193 @@
+import { expect, test, type Page } from "@playwright/test";
+import { makePdf } from "../test/make-pdf";
+import { endSessions } from "../test/accounts";
+import { signInAsNewUser } from "./session";
+
+async function readResume(page: Page, name: string) {
+  await page.goto("/");
+  await page.getByLabel("ไฟล์ PDF").setInputFiles({
+    name: "cv.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await makePdf([name, "jane@example.com", "React"])),
+  });
+  await page.getByRole("button", { name: "อ่านเรซูเม่" }).click();
+  await expect(page.getByLabel("ชื่อ")).toHaveValue(name);
+}
+
+async function createProfile(page: Page, name: string) {
+  await readResume(page, name);
+  await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  return page.url();
+}
+
+test("a visitor can only sign in, with Google", async ({ page, baseURL }) => {
+  await page.goto("/");
+  await expect(page.getByLabel("ไฟล์ PDF")).toHaveCount(0);
+
+  await page.route("https://accounts.google.com/**", (route) => route.fulfill({ body: "Google" }));
+  const leaving = page.waitForRequest("https://accounts.google.com/**");
+  await page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" }).click();
+  const target = new URL((await leaving).url()).searchParams;
+  expect(target.get("redirect_uri")).toBe(`${baseURL}/api/auth/callback/google`);
+  expect(target.get("scope")?.split(" ").sort()).toEqual(["email", "openid", "profile"]);
+
+  // Pressing cancel at Google comes back with the state that belongs to this browser.
+  await page.goto(`/api/auth/callback/google?error=access_denied&state=${target.get("state")}`);
+  await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\/\?login=failed/);
+  await expect(page.getByText("เข้าสู่ระบบไม่สำเร็จ")).toBeVisible();
+});
+
+for (const query of ["code=forged&state=forged", "code=forged", "error=access_denied", ""]) {
+  test(`a made-up return from Google is explained: "${query}"`, async ({ page }) => {
+    await page.goto(`/api/auth/callback/google?${query}`);
+    await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:3100\/\?login=failed/);
+    await expect(page.getByText("เข้าสู่ระบบไม่สำเร็จ")).toBeVisible();
+  });
+}
+
+test("a profile opens for a visitor, without the email", async ({ page, context, browser }) => {
+  await signInAsNewUser(context);
+  const url = await createProfile(page, "Jane Doe");
+
+  const visitor = await browser.newPage();
+  expect((await visitor.goto(url))?.status()).toBe(200);
+  await expect(visitor.getByRole("heading", { name: "Jane Doe" })).toBeVisible();
+  expect(await visitor.content()).not.toContain("jane@example.com");
+  await visitor.close();
+});
+
+test("a new upload replaces the profile and keeps the link", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  const first = await createProfile(page, "Jane Doe");
+  expect(await createProfile(page, "Janet Smith")).toBe(first);
+  await page.goto("/");
+  await page.getByRole("link", { name: "เปิดหน้าโปรไฟล์" }).click();
+  await expect(page.getByRole("heading", { name: "Janet Smith" })).toBeVisible();
+});
+
+test("deleting removes only the user's own profile", async ({ page, context, browser, baseURL }) => {
+  await signInAsNewUser(context);
+  const mine = await createProfile(page, "Jane Doe");
+  const otherContext = await browser.newContext({ baseURL });
+  await signInAsNewUser(otherContext);
+  const theirs = await createProfile(await otherContext.newPage(), "Somchai Jaidee");
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "ลบข้อมูลของฉัน" }).click();
+  await page.getByRole("button", { name: "ยืนยันลบข้อมูล" }).click();
+  await expect(page.getByRole("button", { name: "ลบข้อมูลของฉัน" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "เปิดหน้าโปรไฟล์" })).toHaveCount(0);
+
+  expect((await page.goto(mine))?.status()).toBe(404);
+  expect((await page.goto(theirs))?.status()).toBe(200);
+  await otherContext.close();
+});
+
+test("keeps the draft when the session ends before saving", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  await readResume(page, "Jane Doe");
+  await page.getByLabel("ชื่อ").fill("Janet");
+  await context.clearCookies();
+  await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
+  await expect(page.getByText("หมดเวลาเข้าสู่ระบบ")).toBeVisible();
+  await expect(page.getByLabel("ชื่อ")).toHaveValue("Janet");
+
+  // The advice in the message has to work: sign in elsewhere, then press the button again.
+  await signInAsNewUser(context);
+  await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
+  await expect(page.getByRole("heading", { name: "Janet" })).toBeVisible();
+});
+
+test("keeps the draft when the server no longer knows the session", async ({ page, context }) => {
+  const userId = await signInAsNewUser(context);
+  await readResume(page, "Jane Doe");
+  await page.getByLabel("ชื่อ").fill("Janet");
+  await endSessions(userId);
+  await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
+  await expect(page.getByText("หมดเวลาเข้าสู่ระบบ")).toBeVisible();
+  await expect(page.getByLabel("ชื่อ")).toHaveValue("Janet");
+});
+
+test("says so when a delete did not happen", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  const mine = await createProfile(page, "Jane Doe");
+  await page.goto("/");
+  await page.getByRole("button", { name: "ลบข้อมูลของฉัน" }).click();
+  await context.clearCookies();
+  await page.getByRole("button", { name: "ยืนยันลบข้อมูล" }).click();
+  await expect(page.getByText("ยังไม่ได้ลบ")).toBeVisible();
+  expect((await page.goto(mine))?.status()).toBe(200);
+});
+
+test("going back after creating a profile shows it on the home page", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  await createProfile(page, "Jane Doe");
+  await page.goBack();
+  await expect(page.getByRole("link", { name: "เปิดหน้าโปรไฟล์" })).toBeVisible();
+});
+
+test("opens a profile for a visitor whose session has ended", async ({ page, context, browser }) => {
+  await signInAsNewUser(context);
+  const url = await createProfile(page, "Jane Doe");
+  const visitor = await browser.newContext();
+  await endSessions(await signInAsNewUser(visitor));
+  expect((await (await visitor.newPage()).goto(url))?.status()).toBe(200);
+  await visitor.close();
+});
+
+test("names the size limit for a very large file", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  await page.goto("/");
+  await page.getByLabel("ไฟล์ PDF").setInputFiles({
+    name: "cv.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.alloc(11 * 1024 * 1024),
+  });
+  await page.getByRole("button", { name: "อ่านเรซูเม่" }).click();
+  await expect(page.getByText("ไฟล์ใหญ่เกิน 4 MB")).toBeVisible();
+});
+
+test("signs out", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  await page.goto("/");
+  await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+  await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+});
+
+test("backing out of a delete keeps the profile", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  const mine = await createProfile(page, "Jane Doe");
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "ลบข้อมูลของฉัน" }).click();
+  await expect(page.getByText("ลบแล้วกู้คืนไม่ได้")).toBeVisible();
+  await page.getByRole("button", { name: "ไม่ลบ" }).click();
+  await expect(page.getByRole("button", { name: "ยืนยันลบข้อมูล" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "ลบข้อมูลของฉัน" })).toBeVisible();
+  expect((await page.goto(mine))?.status()).toBe(200);
+});
+
+test("a failed delete shows the error page, and trying again brings the page back", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  await createProfile(page, "Jane Doe");
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "ลบข้อมูลของฉัน" }).click();
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "ยืนยันลบข้อมูล" }).click();
+  await expect(page.getByRole("heading", { name: "เปิดหน้านี้ไม่ได้ชั่วคราว" })).toBeVisible();
+
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "ลองใหม่" }).click();
+  await expect(page.getByRole("link", { name: "เปิดหน้าโปรไฟล์" })).toBeVisible();
+});
+
+// Better Auth offers many more addresses. The app does not use them, and some accept data from anyone.
+test("only the return from Google is open", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  for (const path of ["sign-in/social", "sign-up/email", "update-user", "revoke-sessions"]) {
+    expect((await page.request.post(`/api/auth/${path}`, { data: { name: "x" } })).status(), path).toBe(404);
+  }
+  expect((await page.request.get("/api/auth/get-session")).status()).toBe(404);
+});

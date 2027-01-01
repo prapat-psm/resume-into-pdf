@@ -1,35 +1,69 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { eq } from "drizzle-orm";
+import { db } from "./db";
+import { safeDatabaseError } from "./db/error";
+import { profile } from "./db/schema";
 import type { ProfileDraft } from "./parse";
 
 export type Profile = ProfileDraft & { slug: string };
+export type PublicProfile = Pick<Profile, "name" | "skills">;
 
+// The ending is long enough that nobody can find profiles by trying every one.
 function toSlug(name: string): string {
   const words = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  return `${words || "user"}-${randomBytes(3).toString("hex")}`;
+  return `${words || "user"}-${randomBytes(8).toString("hex")}`;
 }
 
-/** Swap this for a database later: the rest of the app only knows create and get. */
-export function createProfileStore(dir: string) {
+async function run<T>(query: PromiseLike<T>): Promise<T> {
+  try {
+    return await query;
+  } catch (error) {
+    throw safeDatabaseError(error);
+  }
+}
+
+/**
+ * The only place that reads and writes profiles. Nothing in the database checks who is asking, so everything
+ * except getPublic takes the owner first, and the owner must come from getUserId.
+ */
+export function createProfileStore(database: Pick<typeof db, "select" | "insert" | "delete">) {
   return {
-    async create(draft: ProfileDraft): Promise<Profile> {
-      const profile = { ...draft, slug: toSlug(draft.name) };
-      await mkdir(dir, { recursive: true });
-      await writeFile(join(dir, `${profile.slug}.json`), JSON.stringify(profile), { flag: "wx" });
-      return profile;
+    /** One profile per account: saving again replaces it and keeps its link. */
+    async save(ownerId: string, { name, email, skills }: ProfileDraft): Promise<{ slug: string }> {
+      const fields = { name, email, skills, updatedAt: new Date() };
+      const [saved] = await run(
+        database
+          .insert(profile)
+          .values({ ownerId, slug: toSlug(name), ...fields })
+          .onConflictDoUpdate({ target: profile.ownerId, set: fields })
+          .returning({ slug: profile.slug }),
+      );
+      return saved;
     },
 
-    async get(slug: string): Promise<Profile | null> {
-      if (!/^[a-z0-9-]{1,100}$/.test(slug)) return null;
-      try {
-        return JSON.parse(await readFile(join(dir, `${slug}.json`), "utf8"));
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-        throw error;
-      }
+    async getOwn(ownerId: string): Promise<Profile | null> {
+      const [own] = await run(
+        database
+          .select({ name: profile.name, email: profile.email, skills: profile.skills, slug: profile.slug })
+          .from(profile)
+          .where(eq(profile.ownerId, ownerId)),
+      );
+      return own ?? null;
+    },
+
+    async remove(ownerId: string): Promise<void> {
+      await run(database.delete(profile).where(eq(profile.ownerId, ownerId)));
+    },
+
+    /** For anyone with the link, so it never selects the email. */
+    async getPublic(slug: string): Promise<PublicProfile | null> {
+      if (!/^[a-z0-9-]+$/.test(slug)) return null;
+      const [found] = await run(
+        database.select({ name: profile.name, skills: profile.skills }).from(profile).where(eq(profile.slug, slug)),
+      );
+      return found ?? null;
     },
   };
 }
 
-export const profileStore = createProfileStore(process.env.PROFILE_DIR ?? ".data/profiles");
+export const profileStore = createProfileStore(db);

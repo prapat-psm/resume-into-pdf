@@ -1,0 +1,76 @@
+import { drizzle } from "drizzle-orm/node-postgres";
+import { beforeEach, expect, it } from "vitest";
+import { newAccount } from "@/test/accounts";
+import { createProfileStore, profileStore } from "./profile-store";
+
+const draft = { name: "Jane Doe", email: "jane@example.com", skills: ["React"] };
+
+let jane: string;
+beforeEach(async () => {
+  jane = (await newAccount()).id;
+});
+
+it("saves and reads back a profile", async () => {
+  const { slug } = await profileStore.save(jane, draft);
+  expect(slug).toMatch(/^jane-doe-[a-f0-9]{16}$/);
+  expect(await profileStore.getOwn(jane)).toEqual({ ...draft, slug });
+});
+
+it("has nothing before the first save", async () => {
+  expect(await profileStore.getOwn(jane)).toBeNull();
+});
+
+it("uses a safe slug for a Thai name", async () => {
+  expect((await profileStore.save(jane, { ...draft, name: "สมชาย ใจดี" })).slug).toMatch(/^user-[a-f0-9]{16}$/);
+});
+
+it("replaces the profile and keeps its link", async () => {
+  const { slug } = await profileStore.save(jane, draft);
+  const next = { name: "Janet", email: "janet@example.com", skills: [] };
+  expect((await profileStore.save(jane, next)).slug).toBe(slug);
+  expect(await profileStore.getOwn(jane)).toEqual({ ...next, slug });
+});
+
+it("gives one link when several tabs save at once", async () => {
+  const saved = await Promise.all([1, 2, 3, 4].map(() => profileStore.save(jane, draft)));
+  expect(new Set(saved.map(({ slug }) => slug)).size).toBe(1);
+});
+
+it("shows a visitor the name and skills only", async () => {
+  const { slug } = await profileStore.save(jane, draft);
+  expect(await profileStore.getPublic(slug)).toEqual({ name: "Jane Doe", skills: ["React"] });
+});
+
+// No access rules in the database stand behind the code, so this is the test that matters most.
+it("keeps two accounts apart", async () => {
+  const somchai = (await newAccount()).id;
+  const { slug } = await profileStore.save(jane, draft);
+  expect(await profileStore.getOwn(somchai)).toBeNull();
+
+  const other = await profileStore.save(somchai, { ...draft, name: "Somchai" });
+  expect(other.slug).not.toBe(slug);
+  expect(await profileStore.getOwn(jane)).toEqual({ ...draft, slug });
+
+  await profileStore.remove(somchai);
+  expect(await profileStore.getOwn(somchai)).toBeNull();
+  expect(await profileStore.getOwn(jane)).toEqual({ ...draft, slug });
+});
+
+it("removes the profile and its public page", async () => {
+  const { slug } = await profileStore.save(jane, draft);
+  await profileStore.remove(jane);
+  expect(await profileStore.getOwn(jane)).toBeNull();
+  expect(await profileStore.getPublic(slug)).toBeNull();
+});
+
+it.each(["../secret", "missing", "a".repeat(300), "%", "\0"])("finds nothing for the slug %j", async (slug) => {
+  expect(await profileStore.getPublic(slug)).toBeNull();
+});
+
+it("throws when the database is down, without the user's data in the error", async () => {
+  const down = createProfileStore(drizzle("postgres://nobody@127.0.0.1:9/none"));
+  const failure: Error = await down.save(jane, draft).then(() => null!, (error) => error);
+  expect(failure.message).toContain("ECONNREFUSED");
+  expect(JSON.stringify([failure.stack, failure.cause])).not.toContain("jane@example.com");
+  await expect(down.getPublic("jane-doe")).rejects.toThrow("ECONNREFUSED");
+});

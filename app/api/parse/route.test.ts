@@ -1,7 +1,15 @@
 import { readFile } from "node:fs/promises";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { makePdf } from "@/test/make-pdf";
+
+const { session } = vi.hoisted(() => ({ session: { userId: "jane-id" as string | null } }));
+vi.mock("@/lib/auth", () => ({ getUserId: async () => session.userId }));
+
 import { POST } from "./route";
+
+beforeEach(() => {
+  session.userId = "jane-id";
+});
 
 function upload(bytes: Uint8Array) {
   const form = new FormData();
@@ -54,4 +62,25 @@ it("rejects a PDF with no text", async () => {
 
 it("rejects a broken PDF", async () => {
   expect((await upload(new TextEncoder().encode("%PDF-broken"))).status).toBe(422);
+});
+
+it("does not read the file without a session", async () => {
+  session.userId = null;
+  const request = new Request("http://test/api/parse", { method: "POST", body: new FormData() });
+  const res = await POST(request);
+  expect(res.status).toBe(401);
+  expect(await res.json()).toEqual({ error: "กรุณาเข้าสู่ระบบก่อน" });
+  expect(request.bodyUsed).toBe(false);
+});
+
+// Refused by its length, before the server holds it in memory.
+it("does not read a request that is far too large", async () => {
+  const res = await POST(
+    new Request("http://test/api/parse", {
+      method: "POST",
+      headers: { "content-length": String(11 * 1024 * 1024), "content-type": "multipart/form-data; boundary=x" },
+      body: "--x\r\ncut",
+    }),
+  );
+  expect(res.status).toBe(413);
 });

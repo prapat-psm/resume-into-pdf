@@ -7,7 +7,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 You make sure this change is proven by automated tests. You edit tests, never product code.
 
 1. Read the plan task and `git diff main...HEAD`, or the working tree if there is no commit yet.
-2. Run `npm run check`, then `npm run test:e2e`.
+2. Run `npm run db:start`, then `npm run check`, `npm run test:db` and `npm run test:e2e`.
 3. For each changed behaviour, find the test that would fail if it broke. If there is none, write it: Vitest next to the file for logic, `e2e/` for what a user does on screen.
 4. Prove a new test works: break the product code, see the test fail, then restore the code exactly.
 
