@@ -32,3 +32,10 @@ export async function signInAgain(userId: string) {
 export async function endSessions(userId: string) {
   await db.delete(schema.session).where(eq(schema.session.userId, userId));
 }
+
+/** Gives the account a link as it was made before links ended with a uuid. */
+export async function useOldLink(userId: string): Promise<string> {
+  const slug = `jane-doe-${crypto.randomUUID().replaceAll("-", "").slice(16)}`;
+  await db.update(schema.profile).set({ slug }).where(eq(schema.profile.ownerId, userId));
+  return slug;
+}

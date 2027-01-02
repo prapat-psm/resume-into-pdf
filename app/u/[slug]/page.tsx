@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
 import { keywordLabel } from "@/lib/keyword-label";
 import { groupByCategory } from "@/lib/keywords";
 import { profileStore } from "@/lib/profile-store";
 
+// The metadata and the page ask for the same profile in one request.
+const getPublic = cache(profileStore.getPublic);
+
 async function loadProfile(params: PageProps<"/u/[slug]">["params"]) {
-  const profile = await profileStore.getPublic((await params).slug);
+  const profile = await getPublic((await params).slug);
   if (!profile) notFound();
   return profile;
 }

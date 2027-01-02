@@ -15,6 +15,9 @@ const toLinkWords = (name: string, position: string) =>
 // The uuid is random, so nobody can find profiles by trying every link.
 const UUID_AT_END = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
 
+/** False for a link from before the uuid: nothing in it stays the same after the next save. */
+export const oldLinkWillRedirect = (slug: string) => new RegExp(UUID_AT_END).test(slug);
+
 async function run<T>(query: PromiseLike<T>): Promise<T> {
   try {
     return await query;

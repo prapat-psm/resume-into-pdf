@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { makePdf } from "../test/make-pdf";
-import { endSessions, newAccount, signInAgain } from "../test/accounts";
+import { endSessions, newAccount, signInAgain, useOldLink } from "../test/accounts";
 import { signInAsNewUser } from "./session";
 
 async function readResume(page: Page, name: string) {
@@ -65,8 +65,20 @@ test("a new upload replaces the profile, and the old link leads to the new one",
   await page.goto(first);
   await expect(page).toHaveURL(next);
   await page.goto("/");
+  await expect(page.getByText("ลิงก์เดิมจะพาไปลิงก์ใหม่")).toBeVisible();
   await page.getByRole("link", { name: "เปิดหน้าโปรไฟล์" }).click();
   await expect(page.getByRole("heading", { name: "Janet Smith" })).toBeVisible();
+});
+
+test("says that a link from before the uuid stops working after a new upload", async ({ page, context }) => {
+  const id = await signInAsNewUser(context);
+  await createProfile(page, "Jane Doe");
+  const old = `/u/${await useOldLink(id)}`;
+  await page.goto("/");
+  await expect(page.getByText("ลิงก์เดิมจะเปิดไม่ได้อีก")).toBeVisible();
+  await expect(page.getByText("ลิงก์เดิมจะพาไปลิงก์ใหม่")).toBeHidden();
+  await createProfile(page, "Jane Doe");
+  expect((await page.goto(old))?.status()).toBe(404);
 });
 
 test("deleting removes only the user's own account", async ({ page, context, browser, baseURL }) => {
