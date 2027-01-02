@@ -165,3 +165,33 @@ it("does not take a Thai sentence as the position", () => {
   const text = "สมชาย ใจดี\nพนักงานที่ขยันและพร้อมเรียนรู้\nผู้จัดการพื้นที่";
   expect(parseResume(text).position).toBe("ผู้จัดการพื้นที่");
 });
+
+it("keeps a name with a job in it when neither an email nor another title helps", () => {
+  expect(parseResume("Paul Nurse\nBangkok, Thailand").name).toBe("Paul Nurse");
+  expect(parseResume("Paul Nurse\nBangkok, Thailand\npnurse@example.com").name).toBe("Paul Nurse");
+  expect(parseResume("Paul Nurse\nChiang Mai, Thailand").name).toBe("Paul Nurse");
+  expect(parseResume("Jane Doe Developer\nBangkok").name).toBe("Jane Doe Developer");
+});
+
+it.each(["ประสบการณ์การทำงาน", "EXPERIENCES", "Experience (3 years)", "Career"])(
+  "keeps an unknown title above a Thai name apart from an older job under %s",
+  (heading) => {
+    expect(parseResume(`Blockchain Developer\nสมชาย ใจดี\nsomchai@example.com\n${heading}\nGraphic Designer`)).toMatchObject({
+      name: "สมชาย ใจดี",
+      position: "Blockchain Developer",
+    });
+  },
+);
+
+it.each(["ผู้จัดการฝ่ายท่องเที่ยว", "เจ้าหน้าที่ที่ดิน", "ผู้ดูแลระบบสถานที่"])("reads %s, which has ที่ in it", (position) => {
+  expect(parseResume(`${position}\nสมชาย ใจดี`)).toMatchObject({ name: "สมชาย ใจดี", position });
+});
+
+it.each([
+  ["Name: Jane Doe", "Jane Doe"],
+  ["ชื่อ: สมชาย ใจดี", "สมชาย ใจดี"],
+  ["สมชาย ใจดี (ชาย)", "สมชาย ใจดี (ชาย)"],
+  ["Jane Doe | Bangkok", "Jane Doe | Bangkok"],
+])("reads the name from %s below an unknown title", (line, name) => {
+  expect(parseResume(`Blockchain Developer\n${line}`)).toMatchObject({ name, position: "Blockchain Developer" });
+});

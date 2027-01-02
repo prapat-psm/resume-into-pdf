@@ -13,8 +13,8 @@ const THAI_JOB =
   /^(?:นัก(?:พัฒนา|ออกแบบ|วิเคราะห์|การตลาด|บัญชี|เขียน|วิจัย|วิทยาศาสตร์)|วิศวกร|โปรแกรมเมอร์|ดีไซเนอร์|สถาปนิก|ผู้จัดการ|ผู้ช่วย|ผู้อำนวยการ|ผู้ประสานงาน|ผู้เชี่ยวชาญ|ผู้ดูแลระบบ|หัวหน้า|พนักงาน|เจ้าหน้าที่|ที่ปรึกษา|เลขานุการ)/;
 
 const SENTENCE = /\b(?:i|am|is|are|was|by|to|my|with|who)\b/i;
-// ที่ makes a sentence, except inside these words.
-const THAI_SENTENCE = /(?<!หน้า|พื้น)ที่(?!ปรึกษา)/;
+// "An employee who is ..." ที่ alone is no sign, because it is inside many words.
+const THAI_SENTENCE = /ที่(?:ขยัน|พร้อม|มี|เป็น|ต้องการ|สามารถ|ชอบ|รัก|สนใจ)/;
 const JOB = new RegExp(`\\b(?:${JOBS.replaceAll(" ", "|")})\\b`, "i");
 const TITLE_WORDS = `${BEFORE_JOBS} ${JOBS}`.split(" ");
 // Longest first, so "frontend" is not read as "front end".
