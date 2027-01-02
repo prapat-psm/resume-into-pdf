@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "./db";
 import { safeDatabaseError } from "./db/error";
@@ -6,12 +5,13 @@ import { profile, user } from "./db/schema";
 import type { ProfileDraft } from "./parse";
 
 export type Profile = ProfileDraft & { slug: string };
-export type PublicProfile = Pick<Profile, "name" | "skills">;
+export type PublicProfile = Pick<Profile, "name" | "position" | "skills">;
 
-// The ending is long enough that nobody can find profiles by trying every one.
-function toSlug(name: string): string {
-  const words = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  return `${words || "user"}-${randomBytes(8).toString("hex")}`;
+const toWords = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+// The uuid is random, so nobody can find profiles by trying every link.
+function toSlug(name: string, position: string): string {
+  return [toWords(name) || "user", toWords(position), crypto.randomUUID()].filter(Boolean).join("-");
 }
 
 async function run<T>(query: PromiseLike<T>): Promise<T> {
@@ -29,12 +29,12 @@ async function run<T>(query: PromiseLike<T>): Promise<T> {
 export function createProfileStore(database: Pick<typeof db, "select" | "insert" | "delete">) {
   return {
     /** One profile per account: saving again replaces it and keeps its link. */
-    async save(ownerId: string, { name, email, skills }: ProfileDraft): Promise<{ slug: string }> {
-      const fields = { name, email, skills, updatedAt: new Date() };
+    async save(ownerId: string, { name, position, email, skills }: ProfileDraft): Promise<{ slug: string }> {
+      const fields = { name, position, email, skills, updatedAt: new Date() };
       const [saved] = await run(
         database
           .insert(profile)
-          .values({ ownerId, slug: toSlug(name), ...fields })
+          .values({ ownerId, slug: toSlug(name, position), ...fields })
           .onConflictDoUpdate({ target: profile.ownerId, set: fields })
           .returning({ slug: profile.slug }),
       );
@@ -44,7 +44,13 @@ export function createProfileStore(database: Pick<typeof db, "select" | "insert"
     async getOwn(ownerId: string): Promise<Profile | null> {
       const [own] = await run(
         database
-          .select({ name: profile.name, email: profile.email, skills: profile.skills, slug: profile.slug })
+          .select({
+            name: profile.name,
+            position: profile.position,
+            email: profile.email,
+            skills: profile.skills,
+            slug: profile.slug,
+          })
           .from(profile)
           .where(eq(profile.ownerId, ownerId)),
       );
@@ -60,7 +66,10 @@ export function createProfileStore(database: Pick<typeof db, "select" | "insert"
     async getPublic(slug: string): Promise<PublicProfile | null> {
       if (!/^[a-z0-9-]+$/.test(slug)) return null;
       const [found] = await run(
-        database.select({ name: profile.name, skills: profile.skills }).from(profile).where(eq(profile.slug, slug)),
+        database
+          .select({ name: profile.name, position: profile.position, skills: profile.skills })
+          .from(profile)
+          .where(eq(profile.slug, slug)),
       );
       return found ?? null;
     },

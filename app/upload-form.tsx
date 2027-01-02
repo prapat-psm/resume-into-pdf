@@ -101,6 +101,7 @@ function ReviewDraft({
   const [state, submit, saving] = useActionState(saveDraft.bind(null, accountId), {});
   // Controlled, because React resets a form's own fields after an action, also when it returns an error.
   const [name, setName] = useState(draft.name);
+  const [position, setPosition] = useState(draft.position);
   const [email, setEmail] = useState(draft.email);
   const [skills, setSkills] = useState(draft.skills);
 
@@ -126,6 +127,20 @@ function ReviewDraft({
         />
         <p id="name-note" className="text-sm text-muted-foreground">
           ชื่อที่อ่านจาก PDF อาจเพี้ยน ตรวจตัวสะกดอีกครั้ง
+        </p>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="position">ตำแหน่งงาน</Label>
+        <Input
+          id="position"
+          name="position"
+          maxLength={80}
+          value={position}
+          onChange={(event) => setPosition(event.target.value)}
+          aria-describedby="position-note"
+        />
+        <p id="position-note" className="text-sm text-muted-foreground">
+          ไม่บังคับ แสดงใต้ชื่อ ถ้าเป็นภาษาอังกฤษจะอยู่ในลิงก์ที่สร้างครั้งแรกด้วย
         </p>
       </div>
       <div className="grid gap-2">

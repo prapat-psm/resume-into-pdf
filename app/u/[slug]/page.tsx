@@ -16,13 +16,14 @@ export async function generateMetadata({ params }: PageProps<"/u/[slug]">): Prom
 }
 
 export default async function ProfilePage({ params }: PageProps<"/u/[slug]">) {
-  // getPublic gives out only the name and the skills, never the email.
-  const { name, skills } = await loadProfile(params);
+  // getPublic gives out only the name, the position and the skills, never the email.
+  const { name, position, skills } = await loadProfile(params);
 
   return (
     <main className="mx-auto max-w-4xl px-5 py-10 md:py-20">
       <article className="rounded-md border bg-card px-6 py-10 md:px-14 md:py-16">
         <h1 className="text-4xl leading-tight font-semibold break-words md:text-6xl md:leading-tight">{name}</h1>
+        {position && <p className="mt-3 text-xl break-words text-muted-foreground">{position}</p>}
         {skills.length === 0 && <p className="mt-6 text-muted-foreground">ยังไม่ได้ระบุทักษะ</p>}
         <dl className="mt-12 grid gap-8">
           {groupByCategory(skills).map(({ id, label, keywords }) => (
