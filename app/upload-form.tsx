@@ -140,7 +140,7 @@ function ReviewDraft({
           aria-describedby="position-note"
         />
         <p id="position-note" className="text-sm text-muted-foreground">
-          ไม่บังคับ แสดงใต้ชื่อ และอยู่ในลิงก์ถ้าเป็นภาษาอังกฤษ
+          ไม่บังคับ แสดงใต้ชื่อ ถ้าเป็นภาษาอังกฤษจะอยู่ในลิงก์ที่สร้างครั้งแรกด้วย
         </p>
       </div>
       <div className="grid gap-2">

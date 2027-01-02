@@ -132,3 +132,36 @@ it("finds a name that stands after the title", () => {
 it.each(["Led by manager", "I am a developer"])("does not take the short sentence %j as the position", (sentence) => {
   expect(parseResume(`Jane Doe\n${sentence}\nSoftware Engineer`).position).toBe("Software Engineer");
 });
+
+it.each(["UX/UI Designer", "Sr. Software Engineer", "Game Developer"])("reads %s above the name, with an older job below", (position) => {
+  expect(parseResume(`${position}\nJane Doe\nExperience\nGraphic Designer`)).toMatchObject({ name: "Jane Doe", position });
+});
+
+it("does not read an unknown title as a name because of an older job", () => {
+  expect(parseResume("Blockchain Developer\nJane Doe\nWork Experience\nGraphic Designer")).toMatchObject({
+    name: "Jane Doe",
+    position: "Blockchain Developer",
+  });
+});
+
+it("knows a name with a job in it by the email", () => {
+  expect(parseResume("Paul Nurse\nBangkok, Thailand\npaul.n@example.com")).toMatchObject({ name: "Paul Nurse", position: "" });
+  expect(parseResume("Blockchain Developer\nJane Doe\njane@example.com\nProject Manager")).toMatchObject({
+    name: "Jane Doe",
+    position: "Blockchain Developer",
+  });
+});
+
+it.each([
+  ["Position:Developer\nJane Doe", "Jane Doe", "Developer"],
+  ["ตำแหน่ง:นักพัฒนา\nสมชาย ใจดี", "สมชาย ใจดี", "นักพัฒนา"],
+  ["Position\nDeveloper\nName\nJane Doe", "Jane Doe", "Developer"],
+  ["ตำแหน่งงาน\nเจ้าหน้าที่ธุรการ\nสมชาย ใจดี", "สมชาย ใจดี", "เจ้าหน้าที่ธุรการ"],
+])("reads the label in %j", (text, name, position) => {
+  expect(parseResume(text)).toMatchObject({ name, position });
+});
+
+it("does not take a Thai sentence as the position", () => {
+  const text = "สมชาย ใจดี\nพนักงานที่ขยันและพร้อมเรียนรู้\nผู้จัดการพื้นที่";
+  expect(parseResume(text).position).toBe("ผู้จัดการพื้นที่");
+});
