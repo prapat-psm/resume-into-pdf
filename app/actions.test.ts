@@ -140,6 +140,6 @@ it("does not change sharing without a session, for another account, or to someth
   session.userId = "somchai-id";
   expect((await setSharing("jane-id", true)).error).toContain("บัญชีอื่น");
   session.userId = null;
-  expect((await setSharing("jane-id", true)).error).toContain("หมดเวลาเข้าสู่ระบบ");
+  expect((await setSharing("jane-id", true)).error).toContain("เข้าสู่ระบบใหม่ที่หน้าแรกในแท็บอื่น");
   expect(store.setShared).not.toHaveBeenCalled();
 });

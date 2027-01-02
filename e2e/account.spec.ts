@@ -337,11 +337,14 @@ test("a failed change says so, and trying again works", async ({ page, context }
 });
 
 // The second click of an impatient person lands after the first one is saved, where the next button now is.
-for (const { from, to } of [
+for (const { from, to, width } of [
   { from: "แชร์หน้านี้", to: "หยุดแชร์" },
   { from: "หยุดแชร์", to: "แชร์หน้านี้" },
+  { from: "แชร์หน้านี้", to: "หยุดแชร์", width: 320 }, // narrow enough for the buttons to wrap
+  { from: "หยุดแชร์", to: "แชร์หน้านี้", width: 320 },
 ]) {
-  test(`pressing "${from}" twice does not undo it`, async ({ page, context }) => {
+  test(`pressing "${from}" twice does not undo it${width ? ` at ${width}px` : ""}`, async ({ page, context }) => {
+    if (width) await page.setViewportSize({ width, height: 700 });
     await signInAsNewUser(context);
     await createProfile(page, "Jane Doe");
     if (from === "หยุดแชร์") await share(page);
@@ -366,7 +369,8 @@ test("sharing with the keyboard keeps the place on the page, and a second Enter 
   await page.keyboard.press("Enter");
   await page.waitForTimeout(300);
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "หยุดแชร์" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "คัดลอกลิงก์" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "หยุดแชร์" })).toBeVisible();
 });
 
 for (const shared of [false, true]) {

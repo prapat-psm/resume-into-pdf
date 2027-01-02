@@ -36,20 +36,20 @@ export function ShareBar({ accountId, shared }: { accountId: string; shared: boo
 
   return (
     <section aria-label="การแชร์" className="mb-6 grid gap-3">
-      <form action={submit} className="flex flex-wrap items-center justify-between gap-3">
+      <form action={submit} className="grid gap-3">
         <p ref={status} tabIndex={-1}>
           {shared ? "แชร์อยู่ ทุกคนที่มีลิงก์เปิดดูได้" : "ส่วนตัว เฉพาะคุณที่เห็นหน้านี้"}
         </p>
-        {/* Copy takes the place of share, so a second click there does not stop the sharing that just began. */}
+        {/* Share and stop never take each other's place, even when they wrap, so a second click does not undo the first. */}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" variant={shared ? "outline" : "default"} disabled={saving}>
-            {saving ? "กำลังเปลี่ยน…" : shared ? "หยุดแชร์" : "แชร์หน้านี้"}
-          </Button>
           {shared && (
             <Button type="button" onClick={copy}>
               คัดลอกลิงก์
             </Button>
           )}
+          <Button type="submit" variant={shared ? "outline" : "default"} disabled={saving}>
+            {saving ? "กำลังเปลี่ยน…" : shared ? "หยุดแชร์" : "แชร์หน้านี้"}
+          </Button>
         </div>
       </form>
       {shared && copied && (

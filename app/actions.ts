@@ -48,7 +48,7 @@ export async function createProfile(
 export async function setSharing(shownTo: string, shared: boolean): Promise<{ error?: string }> {
   if (!z.boolean().safeParse(shared).success) return { error: "คำขอไม่ถูกต้อง โหลดหน้านี้ใหม่แล้วลองอีกครั้ง" };
   const userId = await getUserId();
-  if (!userId) return { error: "หมดเวลาเข้าสู่ระบบ ยังไม่ได้เปลี่ยนการแชร์ กรุณาเข้าสู่ระบบใหม่ แล้วลองอีกครั้ง" };
+  if (!userId) return { error: "หมดเวลาเข้าสู่ระบบ ยังไม่ได้เปลี่ยนการแชร์ กรุณาเข้าสู่ระบบใหม่ที่หน้าแรกในแท็บอื่น แล้วกดอีกครั้ง" };
   if (userId !== shownTo) {
     return { error: "ยังไม่ได้เปลี่ยนการแชร์ เพราะตอนนี้เข้าสู่ระบบด้วยบัญชีอื่น โหลดหน้านี้ใหม่เพื่อดูว่าเป็นบัญชีไหน" };
   }
