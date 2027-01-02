@@ -45,7 +45,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 | `neon.ts` | ตั้งค่า Neon ใช้กับ `npx neon@latest deploy` เท่านั้น แอปไม่ได้เรียก |
 | `lib/profile-store.ts` | ที่เดียวที่อ่านและเขียนโปรไฟล์ |
 | `app/api/parse/route.ts` | รับ PDF คืน draft |
-| `app/actions.ts` | ตรวจและบันทึก profile, ลบบัญชี |
+| `app/actions.ts` | ตรวจและบันทึก profile, เปิดปิดการแชร์, ลบบัญชี |
 | `app/auth/actions.ts` | login และ logout |
 | `scripts/ai-review/` | นับรอบและจัดตารางของ AI review |
 
@@ -56,8 +56,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - email ห้ามออกไปที่หน้า `/u/[slug]` และห้าม log เนื้อหาเรซูเม่ เพราะเป็นข้อมูลส่วนบุคคล
 - ไม่เก็บไฟล์ PDF และห้าม commit เรซูเม่ของคนจริง repo นี้เป็น public
 - ข้อความจาก PDF ต้องผ่าน `repairThai` ก่อนใช้
-- Database ไม่ได้กันสิทธิ์ให้ ทุก function ใน `lib/profile-store.ts` จึงต้องรับ `ownerId` และกรองด้วย `ownerId` ยกเว้น `getPublic` ที่คืนแค่ชื่อ ตำแหน่งงาน ทักษะ และลิงก์ เพิ่ม function ใหม่ต้องมี test สองบัญชี
+- Database ไม่ได้กันสิทธิ์ให้ ทุก function ใน `lib/profile-store.ts` จึงต้องรับ `ownerId` และกรองด้วย `ownerId` ยกเว้น `getPublic` ที่คืนแค่ชื่อ ตำแหน่งงาน ทักษะ และลิงก์ ของโปรไฟล์ที่เจ้าของแชร์อยู่ (`shared`) เพิ่ม function ใหม่ต้องมี test สองบัญชี
 - `ownerId` มาจาก `getUserId()` เท่านั้น ห้ามรับจากฟอร์มหรือ URL ส่วน `shownTo` ใน `app/actions.ts` มีไว้เทียบว่ายังเป็นบัญชีเดิมเท่านั้น
+- คนนอกต้องแยกไม่ออกว่าลิงก์เป็นส่วนตัวหรือไม่มีจริง `/u/[slug]` จึงตอบ 404 แบบเดียวกัน
 - ห้ามส่ง error ของ Drizzle ออกไปตรง ๆ เพราะมีค่าใน query เช่น email ให้ผ่าน `safeDatabaseError`
 - ความลับอยู่ใน `.env.local` เท่านั้น ห้ามตั้งชื่อขึ้นต้นด้วย `NEXT_PUBLIC_`
 - ห้าม import `lib/profile-store.ts`, `lib/auth.ts` และ `lib/db` ใน client component

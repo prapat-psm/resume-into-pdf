@@ -81,6 +81,8 @@ export const profile = pgTable(
     position: text("position").notNull().default(""),
     email: text("email").notNull(),
     skills: text("skills").array().notNull(),
+    // Private until the owner presses share.
+    shared: boolean("shared").notNull().default(false),
     updatedAt: updatedAt(),
   },
   (table) => [

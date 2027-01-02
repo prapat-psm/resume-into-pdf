@@ -44,6 +44,11 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               >
                 เปิดหน้าโปรไฟล์
               </Link>
+              <p className="text-sm">
+                {profile.shared
+                  ? "แชร์อยู่ ทุกคนที่มีลิงก์เปิดดูได้ แม้คุณออกจากระบบแล้ว"
+                  : "ส่วนตัว เฉพาะคุณที่เห็น กดแชร์ได้ในหน้าโปรไฟล์"}
+              </p>
               <p className="text-sm text-muted-foreground">
                 อัปโหลดใหม่จะแทนที่ข้อมูลเดิม{" "}
                 {oldLinkWillRedirect(profile.slug)
