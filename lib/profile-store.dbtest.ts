@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { beforeEach, expect, it } from "vitest";
 import { newAccount } from "@/test/accounts";
 import { db } from "./db";
-import { account, session, user } from "./db/schema";
+import { account, profile, session, user } from "./db/schema";
 import { createProfileStore, profileStore } from "./profile-store";
 
 const UUID = "[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}";
@@ -34,11 +34,24 @@ it.each([
   expect(await profileStore.getPublic(slug)).toMatchObject({ name, position });
 });
 
-it("replaces the profile and keeps its link", async () => {
-  const { slug } = await profileStore.save(jane, draft);
-  const next = { name: "Janet", position: "", email: "janet@example.com", skills: [] };
-  expect((await profileStore.save(jane, next)).slug).toBe(slug);
+it("replaces the profile and puts the new name and position in its link", async () => {
+  const { slug: first } = await profileStore.save(jane, draft);
+  const next = { name: "Janet", position: "Team Lead", email: "janet@example.com", skills: [] };
+  const { slug } = await profileStore.save(jane, next);
+  expect(slug).toBe(`janet-team-lead-${first.slice(-36)}`);
   expect(await profileStore.getOwn(jane)).toEqual({ ...next, slug });
+  // A link that was shared before still leads to the same person.
+  expect(await profileStore.getPublic(first)).toEqual({ name: "Janet", position: "Team Lead", skills: [], slug });
+});
+
+it("gives a link from before the uuid a new one on the next save", async () => {
+  const old = `s-e-n-i-o-r-d-e-v-${crypto.randomUUID().replaceAll("-", "").slice(16)}`;
+  await profileStore.save(jane, draft);
+  await db.update(profile).set({ slug: old }).where(eq(profile.ownerId, jane));
+  const { slug } = await profileStore.save(jane, draft);
+  expect(slug).toMatch(new RegExp(`^jane-doe-senior-frontend-developer-${UUID}$`));
+  expect(await profileStore.getPublic(slug)).toMatchObject({ name: "Jane Doe", slug });
+  expect(await profileStore.getPublic(old)).toBeNull();
 });
 
 it("gives one link when several tabs save at once", async () => {
@@ -46,12 +59,13 @@ it("gives one link when several tabs save at once", async () => {
   expect(new Set(saved.map(({ slug }) => slug)).size).toBe(1);
 });
 
-it("shows a visitor the name, position and skills only", async () => {
+it("shows a visitor the name, position, skills and link only", async () => {
   const { slug } = await profileStore.save(jane, draft);
   expect(await profileStore.getPublic(slug)).toEqual({
     name: "Jane Doe",
     position: "Senior Frontend Developer",
     skills: ["React"],
+    slug,
   });
 });
 
@@ -88,7 +102,7 @@ it("removes everything kept about the account, and only that account", async () 
   expect(await left(somchai)).toEqual([1, 1, 1]);
 });
 
-it.each(["../secret", "missing", "a".repeat(300), "%", "\0"])("finds nothing for the slug %j", async (slug) => {
+it.each(["../secret", "missing", crypto.randomUUID(), `jane-doe-${crypto.randomUUID()}`, "a".repeat(300), "%", "\0"])("finds nothing for the slug %j", async (slug) => {
   expect(await profileStore.getPublic(slug)).toBeNull();
 });
 

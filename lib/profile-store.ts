@@ -1,18 +1,22 @@
-import { eq } from "drizzle-orm";
+import { eq, like, type SQL, sql } from "drizzle-orm";
 import { db } from "./db";
 import { safeDatabaseError } from "./db/error";
 import { profile, user } from "./db/schema";
 import type { ProfileDraft } from "./parse";
 
 export type Profile = ProfileDraft & { slug: string };
-export type PublicProfile = Pick<Profile, "name" | "position" | "skills">;
+export type PublicProfile = Pick<Profile, "name" | "position" | "skills" | "slug">;
 
 const toWords = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
+const toLinkWords = (name: string, position: string) =>
+  [toWords(name) || "user", toWords(position)].filter(Boolean).join("-");
+
 // The uuid is random, so nobody can find profiles by trying every link.
-function toSlug(name: string, position: string): string {
-  return [toWords(name) || "user", toWords(position), crypto.randomUUID()].filter(Boolean).join("-");
-}
+const UUID_AT_END = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
+
+/** False for a link from before the uuid: nothing in it stays the same after the next save. */
+export const oldLinkWillRedirect = (slug: string) => new RegExp(UUID_AT_END).test(slug);
 
 async function run<T>(query: PromiseLike<T>): Promise<T> {
   try {
@@ -28,14 +32,18 @@ async function run<T>(query: PromiseLike<T>): Promise<T> {
  */
 export function createProfileStore(database: Pick<typeof db, "select" | "insert" | "delete">) {
   return {
-    /** One profile per account: saving again replaces it and keeps its link. */
+    /** One profile per account: saving again replaces it. The words in the link change, the uuid stays. */
     async save(ownerId: string, { name, position, email, skills }: ProfileDraft): Promise<{ slug: string }> {
       const fields = { name, position, email, skills, updatedAt: new Date() };
+      const words = toLinkWords(name, position);
+      const uuid = crypto.randomUUID();
+      // Links from before the uuid have none to keep.
+      const slug = sql`${`${words}-`}::text || coalesce(substring(${profile.slug} from ${UUID_AT_END}), ${uuid})`;
       const [saved] = await run(
         database
           .insert(profile)
-          .values({ ownerId, slug: toSlug(name, position), ...fields })
-          .onConflictDoUpdate({ target: profile.ownerId, set: fields })
+          .values({ ownerId, slug: `${words}-${uuid}`, ...fields })
+          .onConflictDoUpdate({ target: profile.ownerId, set: { ...fields, slug } })
           .returning({ slug: profile.slug }),
       );
       return saved;
@@ -62,16 +70,23 @@ export function createProfileStore(database: Pick<typeof db, "select" | "insert"
       await run(database.delete(user).where(eq(user.id, ownerId)));
     },
 
-    /** For anyone with the link, so it never selects the email. */
+    /**
+     * For anyone with the link, so it never selects the email. The uuid decides, so a link with the words of an
+     * earlier name still works, and the slug in the answer is the current one.
+     */
     async getPublic(slug: string): Promise<PublicProfile | null> {
       if (!/^[a-z0-9-]+$/.test(slug)) return null;
-      const [found] = await run(
-        database
-          .select({ name: profile.name, position: profile.position, skills: profile.skills })
-          .from(profile)
-          .where(eq(profile.slug, slug)),
-      );
-      return found ?? null;
+      const find = (where: SQL) =>
+        run(
+          database
+            .select({ name: profile.name, position: profile.position, skills: profile.skills, slug: profile.slug })
+            .from(profile)
+            .where(where),
+        );
+      const [found] = await find(eq(profile.slug, slug));
+      if (found) return found;
+      const uuid = slug.match(UUID_AT_END)?.[0];
+      return (uuid && (await find(like(profile.slug, `%-${uuid}`)))[0]) || null;
     },
   };
 }

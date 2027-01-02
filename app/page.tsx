@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getUser } from "@/lib/auth";
-import { profileStore } from "@/lib/profile-store";
+import { oldLinkWillRedirect, profileStore } from "@/lib/profile-store";
 import { signIn, signOut } from "./auth/actions";
 import { DeleteAccount } from "./delete-account";
 import { ErrorMessage } from "./error-message";
@@ -44,7 +44,12 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               >
                 เปิดหน้าโปรไฟล์
               </Link>
-              <p className="text-sm text-muted-foreground">อัปโหลดใหม่จะแทนที่ข้อมูลเดิม ลิงก์เดิมยังใช้ได้</p>
+              <p className="text-sm text-muted-foreground">
+                อัปโหลดใหม่จะแทนที่ข้อมูลเดิม{" "}
+                {oldLinkWillRedirect(profile.slug)
+                  ? "ลิงก์จะเปลี่ยนตามชื่อกับตำแหน่ง และลิงก์เดิมจะพาไปลิงก์ใหม่"
+                  : "และได้ลิงก์รูปแบบใหม่ ลิงก์เดิมจะเปิดไม่ได้อีก ถ้าเคยแชร์ไว้ต้องส่งลิงก์ใหม่ให้"}
+              </p>
             </section>
           )}
           <ResumeForm accountId={user.id} />
