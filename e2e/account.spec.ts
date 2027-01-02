@@ -21,6 +21,11 @@ async function createProfile(page: Page, name: string) {
   return page.url();
 }
 
+async function share(page: Page) {
+  await page.getByRole("button", { name: "แชร์หน้านี้" }).click();
+  await expect(page.getByRole("button", { name: "หยุดแชร์" })).toBeVisible();
+}
+
 test("a visitor can only sign in, with Google", async ({ page, baseURL }) => {
   await page.goto("/");
   await expect(page.getByLabel("ไฟล์ PDF")).toHaveCount(0);
@@ -49,6 +54,7 @@ for (const query of ["code=forged&state=forged", "code=forged", "error=access_de
 test("a profile opens for a visitor, without the email", async ({ page, context, browser }) => {
   await signInAsNewUser(context);
   const url = await createProfile(page, "Jane Doe");
+  await share(page);
 
   const visitor = await browser.newPage();
   expect((await visitor.goto(url))?.status()).toBe(200);
@@ -86,7 +92,9 @@ test("deleting removes only the user's own account", async ({ page, context, bro
   const mine = await createProfile(page, "Jane Doe");
   const otherContext = await browser.newContext({ baseURL });
   await signInAsNewUser(otherContext);
-  const theirs = await createProfile(await otherContext.newPage(), "Somchai Jaidee");
+  const otherPage = await otherContext.newPage();
+  const theirs = await createProfile(otherPage, "Somchai Jaidee");
+  await share(otherPage);
 
   await page.goto("/");
   await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
@@ -127,6 +135,7 @@ test("keeps the draft when the server no longer knows the session", async ({ pag
 test("a delete without a session asks to check, and deletes nothing", async ({ page, context }) => {
   await signInAsNewUser(context);
   const mine = await createProfile(page, "Jane Doe");
+  await share(page);
   await page.goto("/");
   await page.getByRole("button", { name: "ลบบัญชีและข้อมูล" }).click();
   await context.clearCookies();
@@ -145,6 +154,7 @@ test("going back after creating a profile shows it on the home page", async ({ p
 test("opens a profile for a visitor whose session has ended", async ({ page, context, browser }) => {
   await signInAsNewUser(context);
   const url = await createProfile(page, "Jane Doe");
+  await share(page);
   const visitor = await browser.newContext();
   await endSessions(await signInAsNewUser(visitor));
   expect((await (await visitor.newPage()).goto(url))?.status()).toBe(200);
@@ -170,22 +180,91 @@ test("signs out", async ({ page, context }) => {
   await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
 });
 
-test("going back after signing out shows the public profile, and nothing of the account", async ({ page, context }) => {
+test("only the owner sees a profile until it is shared, and again after sharing stops", async ({ page, context, browser }) => {
+  await signInAsNewUser(context);
+  const first = await createProfile(page, "Jane Doe");
+  const url = await createProfile(page, "Janet Smith");
+  const other = await browser.newContext();
+  await signInAsNewUser(other);
+  const visitor = await other.newPage();
+  const seen = async () => (await visitor.goto(url))?.status();
+  const nothing = async () => {
+    for (const link of [url, first]) {
+      expect((await visitor.goto(link))?.status()).toBe(404);
+      expect(await visitor.content()).not.toContain("Janet Smith");
+      expect(visitor.url()).toBe(link); // a redirect would tell the new name
+    }
+  };
+
+  await expect(page.getByText("เฉพาะคุณที่เห็นหน้านี้")).toBeVisible();
+  await nothing();
+  await share(page);
+  await expect(page.getByText("ทุกคนที่มีลิงก์เปิดดูได้")).toBeVisible();
+  expect(await seen()).toBe(200);
+  await expect(visitor.getByRole("button")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "หยุดแชร์" }).click();
+  await expect(page.getByRole("button", { name: "แชร์หน้านี้" })).toBeVisible();
+  await nothing();
+  await share(page);
+  expect(await seen()).toBe(200);
+  await other.close();
+});
+
+test("the home page says whether the profile is shared", async ({ page, context }) => {
   await signInAsNewUser(context);
   const url = await createProfile(page, "Jane Doe");
   await page.goto("/");
-  await expect(page.getByText("ทุกคนที่มีลิงก์เปิดดูได้ แม้คุณออกจากระบบแล้ว")).toBeVisible();
-  await page.getByRole("button", { name: "ออกจากระบบ" }).click();
-  await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
-
-  await page.evaluate(() => history.back());
-  await expect(page).toHaveURL(url);
-  await expect(page.getByRole("heading", { name: "Jane Doe" })).toBeVisible();
-  expect(await page.content()).not.toContain("@example.com");
-  await page.evaluate(() => history.back());
-  await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
-  expect(await page.content()).not.toContain("@example.com");
+  await expect(page.getByText("เฉพาะคุณที่เห็น")).toBeVisible();
+  await page.goto(url);
+  await share(page);
+  await page.goBack();
+  await expect(page.getByText("ทุกคนที่มีลิงก์เปิดดูได้")).toBeVisible();
 });
+
+test("copies the link to share", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signInAsNewUser(context);
+  const url = await createProfile(page, "Jane Doe");
+  await share(page);
+  await page.getByRole("button", { name: "คัดลอกลิงก์" }).click();
+  await expect(page.getByText("คัดลอกแล้ว")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("sharing does not change when the session has ended", async ({ page, context }) => {
+  const id = await signInAsNewUser(context);
+  const url = await createProfile(page, "Jane Doe");
+  await endSessions(id);
+  await page.getByRole("button", { name: "แชร์หน้านี้" }).click();
+  await expect(page.getByText("หมดเวลาเข้าสู่ระบบ")).toBeVisible();
+  expect((await page.goto(url))?.status()).toBe(404);
+});
+
+for (const shared of [false, true]) {
+  test(`going back after signing out from a ${shared ? "shared" : "private"} profile`, async ({ page, context }) => {
+    await signInAsNewUser(context);
+    const url = await createProfile(page, "Jane Doe");
+    if (shared) await share(page);
+    await page.goBack();
+    await page.getByRole("link", { name: "เปิดหน้าโปรไฟล์" }).click();
+    await expect(page.getByRole("heading", { name: "Jane Doe" })).toBeVisible();
+    await page.goto("/");
+    await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+    await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL(url);
+    await expect(page.getByRole("heading", { name: shared ? "Jane Doe" : "ไม่พบหน้านี้" })).toBeVisible();
+    await expect(page.getByText("Jane Doe")).toHaveCount(shared ? 1 : 0);
+    await expect(page.getByRole("button", { name: /แชร์/ })).toHaveCount(0);
+    expect(await page.content()).not.toContain("@example.com");
+    await page.evaluate(() => history.back());
+    await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+    expect(await page.content()).not.toContain("@example.com");
+  });
+}
 
 test("backing out of a delete keeps the profile", async ({ page, context }) => {
   await signInAsNewUser(context);

@@ -18,6 +18,12 @@ const UUID_AT_END = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 /** False for a link from before the uuid: nothing in it stays the same after the next save. */
 export const oldLinkWillRedirect = (slug: string) => new RegExp(UUID_AT_END).test(slug);
 
+/** True when a link leads to the profile whose link is now `current`, also with the words of an earlier name. */
+export function isLinkTo(current: string, link: string): boolean {
+  const uuid = current.match(UUID_AT_END)?.[0];
+  return link === current || (uuid !== undefined && link.endsWith(`-${uuid}`));
+}
+
 async function run<T>(query: PromiseLike<T>): Promise<T> {
   try {
     return await query;
