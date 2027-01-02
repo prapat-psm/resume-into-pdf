@@ -1,4 +1,4 @@
-import { isJobTitle } from "./job-title";
+import { isClearJobTitle, isJobTitle, splitNameFromTitle } from "./job-title";
 import { matchKeywords } from "./keywords";
 import { repairThai } from "./thai";
 
@@ -29,18 +29,30 @@ function isShortText(text: string): boolean {
 
 /** The name is the first line that is not something else. The position can be above, below or beside it. */
 function findNameAndPosition(text: string): Pick<ProfileDraft, "name" | "position"> {
-  let name = "";
-  let position = "";
+  const names: string[] = [];
+  const titles: string[] = [];
+  const afterTitle: string[] = [];
+  let titleOrName = "";
   for (const line of text.split("\n").map((line) => line.trim())) {
     if (isHeading(line)) continue;
+    const named = NAME_LABEL.test(line);
     const parts = line.split(BESIDE_POSITION).map((part) => part.replace(POSITION_LABEL, ""));
-    const at = parts.findIndex((part) => isShortText(part) && isJobTitle(part));
-    if (at >= 0) position ||= parts[at];
-    // Beside a position only what stands before it can be the name. After it comes a place or a company.
-    const candidate = (at < 0 ? line : at > 0 ? parts[0] : "").replace(NAME_LABEL, "");
-    if (isShortText(candidate)) name ||= candidate;
+    const at = parts.findIndex((part, index) => !(named && index === 0) && isShortText(part) && isJobTitle(part));
+    if (at < 0) {
+      names.push(line.replace(NAME_LABEL, ""));
+      continue;
+    }
+    const { name, title } = splitNameFromTitle(parts[at]);
+    if (names.filter(isShortText).length + titles.length === 0 && at === 0 && !isClearJobTitle(title)) titleOrName = title;
+    titles.push(title);
+    names.push(at > 0 ? parts[0].replace(NAME_LABEL, "") : name);
+    // A place or a company often stands after a title, so this is the last resort.
+    afterTitle.push(...parts.slice(at + 1));
   }
-  return { name, position };
+
+  const clearTitle = titles.find(isClearJobTitle);
+  if (titleOrName && clearTitle) return { name: titleOrName, position: clearTitle };
+  return { name: [...names, ...afterTitle].find(isShortText) ?? "", position: titles[0] ?? "" };
 }
 
 export function parseResume(text: string): ProfileDraft {

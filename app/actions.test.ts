@@ -113,6 +113,13 @@ it("does not save or delete when another account has signed in since the page wa
   expect(redirect).not.toHaveBeenCalled();
 });
 
+it("does not need a position", async () => {
+  const data = form("Jane", "jane@example.com");
+  data.delete("position");
+  await createProfile("jane-id", {}, data);
+  expect(store.save).toHaveBeenCalledWith("jane-id", expect.objectContaining({ position: "" }));
+});
+
 it("saves the position without control characters, and refuses one that is too long", async () => {
   await createProfile("jane-id", {}, form("Jane", "jane@example.com", [], " Develo\u0000per "));
   expect(store.save).toHaveBeenCalledWith("jane-id", expect.objectContaining({ position: "Developer" }));

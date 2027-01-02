@@ -39,12 +39,14 @@ test("upload, correct the draft, get a profile without the email", async ({ page
 test("keeps what the user typed when the server refuses it", async ({ page }) => {
   await upload(page, ["Jane Doe", "jane@example.com", "React"]);
   await page.getByLabel("ชื่อ").fill("Janet");
+  await page.getByLabel("ตำแหน่งงาน").fill("Tester");
   // The browser accepts an address without a dot, the server does not.
   await page.getByLabel("อีเมล").fill("janet@example");
   await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
 
   await expect(page.getByText("อีเมลไม่ถูกต้อง")).toBeVisible();
   await expect(page.getByLabel("ชื่อ")).toHaveValue("Janet");
+  await expect(page.getByLabel("ตำแหน่งงาน")).toHaveValue("Tester");
   await expect(page.getByRole("checkbox", { name: "React", exact: false }).first()).toBeChecked();
 });
 

@@ -34,7 +34,7 @@ export async function createProfile(
 
   const draft = Draft.safeParse({
     name: form.get("name"),
-    position: form.get("position"),
+    position: form.get("position") ?? "",
     email: form.get("email"),
     skills: form.getAll("skills"),
   });

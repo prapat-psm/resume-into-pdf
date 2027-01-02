@@ -46,3 +46,12 @@ it("joins letters that were placed one by one", async () => {
   });
   expect(text).toBe("SENIOR FRONTEND DEVELOPER");
 });
+
+it("takes a job title apart at its longest words", async () => {
+  const text = await read((page) => page.drawText("S Y S T E M S  E N G I N E E R", { x: 50, y: 700 }));
+  expect(text).toBe("SYSTEMS ENGINEER");
+});
+
+it("does not join a short list of one letter names", async () => {
+  expect(await extractResumeText(await makePdf(["C R"]))).toBe("C R");
+});

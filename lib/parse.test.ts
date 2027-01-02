@@ -81,3 +81,54 @@ it("does not take a sentence about work as the position", () => {
 it("keeps a name written with a comma", () => {
   expect(parseResume("Doe, Jane").name).toBe("Doe, Jane");
 });
+
+it.each(["•", "·", "–", "—"])("splits the name from the position at %s", (mark) => {
+  expect(parseResume(`Jane Doe ${mark} Developer`)).toMatchObject({ name: "Jane Doe", position: "Developer" });
+});
+
+it("keeps a name that has a hyphen or a job inside a word", () => {
+  expect(parseResume("Anne-Marie Leadbetter | Developer")).toMatchObject({
+    name: "Anne-Marie Leadbetter",
+    position: "Developer",
+  });
+});
+
+it("takes the first position, not one from an earlier job", () => {
+  expect(parseResume("Jane Doe\nSenior Developer\nExperience\nJunior Tester").position).toBe("Senior Developer");
+});
+
+it.each(["Job title", "Title"])("drops the label %s from the position", (label) => {
+  expect(parseResume(`Jane Doe\n${label}: Developer`).position).toBe("Developer");
+});
+
+it("reads a position of six words", () => {
+  const position = "Senior Software Engineer and Team Lead";
+  expect(parseResume(`Jane Doe\n${position}`).position).toBe(position);
+});
+
+it.each(["Developer 2019", `นักพัฒนา${"ก".repeat(80)}`])("does not take a line with a year or a long line as the position: %s", (line) => {
+  expect(parseResume(`Jane Doe\n${line}`).position).toBe("");
+});
+
+it.each(["Paul Nurse", "Jane Architect", "Teacher Smith"])("keeps the name %s, which has a job in it", (name) => {
+  expect(parseResume(`${name}\nBangkok, Thailand\nBackend Developer`)).toMatchObject({ name, position: "Backend Developer" });
+});
+
+it("believes a name label", () => {
+  expect(parseResume("Name: Jane Lead\nBangkok")).toMatchObject({ name: "Jane Lead", position: "" });
+});
+
+it("takes the title off the end of a name", () => {
+  expect(parseResume("Jane Doe Software Engineer\nBangkok, Thailand")).toMatchObject({
+    name: "Jane Doe",
+    position: "Software Engineer",
+  });
+});
+
+it("finds a name that stands after the title", () => {
+  expect(parseResume("Software Engineer | Somchai Jaidee").name).toBe("Somchai Jaidee");
+});
+
+it.each(["Led by manager", "I am a developer"])("does not take the short sentence %j as the position", (sentence) => {
+  expect(parseResume(`Jane Doe\n${sentence}\nSoftware Engineer`).position).toBe("Software Engineer");
+});
