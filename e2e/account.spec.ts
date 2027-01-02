@@ -231,6 +231,10 @@ test("copies the link to share", async ({ page, context }) => {
   await expect(page.getByText("คัดลอกแล้ว")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await page.getByRole("button", { name: "หยุดแชร์" }).click();
+  await share(page);
+  await expect(page.getByText("คัดลอกแล้ว")).toBeHidden();
 });
 
 test("sharing does not change when the session has ended", async ({ page, context }) => {
@@ -240,6 +244,96 @@ test("sharing does not change when the session has ended", async ({ page, contex
   await page.getByRole("button", { name: "แชร์หน้านี้" }).click();
   await expect(page.getByText("หมดเวลาเข้าสู่ระบบ")).toBeVisible();
   expect((await page.goto(url))?.status()).toBe(404);
+});
+
+test("a private profile answers a visitor like a link that does not exist", async ({ page, context, browser }) => {
+  await signInAsNewUser(context);
+  const url = await createProfile(page, "Jane Doe");
+  await expect(page).toHaveTitle(/Jane Doe/);
+  const visitor = await browser.newPage();
+  const answer = async (link: string) => {
+    const status = (await visitor.goto(link))?.status();
+    await expect(visitor.getByRole("heading", { name: "ไม่พบหน้านี้" })).toBeVisible();
+    return { status, title: await visitor.title(), text: await visitor.locator("body").innerText() };
+  };
+  const hidden = await answer(url);
+  expect(hidden.title).not.toContain("Jane");
+  expect(hidden).toEqual(await answer(url.replace(/[^-]+$/, "000000000000")));
+  await visitor.close();
+});
+
+test("the page source holds no email, and no account id for a visitor", async ({ page, context, browser }) => {
+  const id = await signInAsNewUser(context);
+  const url = await createProfile(page, "Jane Doe");
+  await share(page);
+  const own = await (await page.request.get(url)).text();
+  expect(own).toContain("หยุดแชร์");
+  expect(own).not.toContain("@example.com");
+
+  const visitor = await browser.newContext();
+  const seen = await (await visitor.request.get(url)).text();
+  expect(seen).toContain("Jane Doe");
+  expect(seen).not.toContain("@example.com");
+  expect(seen).not.toContain(id);
+  await visitor.close();
+});
+
+test("says so when the link cannot be copied", async ({ page, context }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"));
+  });
+  await signInAsNewUser(context);
+  await createProfile(page, "Jane Doe");
+  await share(page);
+  await page.getByRole("button", { name: "คัดลอกลิงก์" }).click();
+  await expect(page.getByText("คัดลอกไม่สำเร็จ")).toBeVisible();
+  await expect(page.getByText("คัดลอกแล้ว")).toHaveCount(0);
+});
+
+test("a stale tab does what its button says, not the opposite", async ({ page, context, browser }) => {
+  await signInAsNewUser(context);
+  const url = await createProfile(page, "Jane Doe");
+  const stale = await context.newPage();
+  const visitor = await browser.newPage();
+  const seen = async () => (await visitor.goto(url))?.status();
+
+  await stale.goto(url);
+  await share(page);
+  await share(stale); // still offered sharing
+  expect(await seen()).toBe(200);
+
+  await page.getByRole("button", { name: "หยุดแชร์" }).click();
+  await expect(page.getByRole("button", { name: "แชร์หน้านี้" })).toBeVisible();
+  await stale.getByRole("button", { name: "หยุดแชร์" }).click();
+  await expect(stale.getByRole("button", { name: "แชร์หน้านี้" })).toBeVisible();
+  expect(await seen()).toBe(404);
+  await visitor.close();
+});
+
+test("a tab of one account does not share the profile of another", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  const theirs = await createProfile(page, "Somchai Jaidee");
+  const somchai = await context.cookies();
+  await signInAsNewUser(context);
+  const mine = await createProfile(page, "Jane Doe");
+
+  await context.addCookies(somchai); // switched in another tab
+  await page.getByRole("button", { name: "แชร์หน้านี้" }).click();
+  await expect(page.getByText("บัญชีอื่น")).toBeVisible();
+  await context.clearCookies();
+  for (const link of [mine, theirs]) expect((await page.goto(link))?.status()).toBe(404);
+});
+
+test("a failed change says so, and trying again works", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  await createProfile(page, "Jane Doe");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "แชร์หน้านี้" }).click();
+  await expect(page.getByText("ยังไม่แน่ใจว่าเปลี่ยนแล้วหรือไม่")).toBeVisible();
+  await expect(page.getByText("เฉพาะคุณที่เห็นหน้านี้")).toBeVisible();
+  await context.setOffline(false);
+  await share(page);
+  await expect(page.getByText("ยังไม่แน่ใจว่าเปลี่ยนแล้วหรือไม่")).toHaveCount(0);
 });
 
 for (const shared of [false, true]) {

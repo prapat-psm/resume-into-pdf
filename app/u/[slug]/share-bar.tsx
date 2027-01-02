@@ -15,8 +15,11 @@ async function change(accountId: string, shared: boolean): Promise<{ error?: str
 
 /** Only for the owner: says who can see the page, and changes it. */
 export function ShareBar({ accountId, shared }: { accountId: string; shared: boolean }) {
-  const [state, submit, saving] = useActionState(() => change(accountId, !shared), {});
   const [copied, setCopied] = useState<"yes" | "failed">();
+  const [state, submit, saving] = useActionState(() => {
+    setCopied(undefined);
+    return change(accountId, !shared);
+  }, {});
 
   async function copy() {
     try {

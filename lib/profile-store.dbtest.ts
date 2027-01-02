@@ -4,7 +4,7 @@ import { beforeEach, expect, it } from "vitest";
 import { newAccount } from "@/test/accounts";
 import { db } from "./db";
 import { account, profile, session, user } from "./db/schema";
-import { createProfileStore, profileStore } from "./profile-store";
+import { createProfileStore, isLinkTo, profileStore } from "./profile-store";
 
 const UUID = "[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}";
 const draft = { name: "Jane Doe", position: "Senior Frontend Developer", email: "jane@example.com", skills: ["React"] };
@@ -103,6 +103,19 @@ it("shares and hides only the profile of the given account", async () => {
   await profileStore.setShared(jane, true);
   await profileStore.setShared(somchai, false);
   expect((await profileStore.getOwn(jane))?.shared).toBe(true);
+});
+
+const uuid = "0f8b3c1e-5d2a-4b6f-9c7d-1a2b3c4d5e6f";
+const beforeUuid = "s-e-n-i-o-r-1c6158a72a931f67";
+it.each([
+  ["the same link", `janet-${uuid}`, `janet-${uuid}`, true],
+  ["the words of an earlier name", `janet-${uuid}`, `jane-doe-${uuid}`, true],
+  ["another uuid", `janet-${uuid}`, `janet-${uuid.replace("0f", "1f")}`, false],
+  ["the words without the uuid", `janet-${uuid}`, "janet", false],
+  ["the same link from before the uuid", beforeUuid, beforeUuid, true],
+  ["another link from before the uuid", beforeUuid, "j-a-n-e-1c6158a72a931f67", false],
+])("knows if a link leads to the owner's profile: %s", (_, current, link, expected) => {
+  expect(isLinkTo(current, link)).toBe(expected);
 });
 
 // No access rules in the database stand behind the code, so this is the test that matters most.
