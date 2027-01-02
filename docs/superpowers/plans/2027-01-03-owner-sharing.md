@@ -45,9 +45,9 @@
 
 **Produces:** `setShared(ownerId: string, shared: boolean): Promise<void>`, `getOwn` คืน `shared: boolean`, `getPublic(slug)` คืน `null` เมื่อไม่ได้แชร์
 
-- [ ] test ที่ fail: โปรไฟล์ใหม่ `getPublic` เป็น `null`; หลัง `setShared(jane, true)` อ่านได้ทั้งลิงก์ปัจจุบันและลิงก์คำเก่า; หลัง `false` เป็น `null` ทั้งคู่; `save` ซ้ำคง `shared`; `setShared(somchai, …)` ไม่เปลี่ยนของ jane
-- [ ] `shared: boolean("shared").notNull().default(false)` แล้ว `npm run db:generate -- --name profile_shared`
-- [ ] `npm run test:db` ผ่าน แล้ว commit
+- [x] test ที่ fail: โปรไฟล์ใหม่ `getPublic` เป็น `null`; หลัง `setShared(jane, true)` อ่านได้ทั้งลิงก์ปัจจุบันและลิงก์คำเก่า; หลัง `false` เป็น `null` ทั้งคู่; `save` ซ้ำคง `shared`; `setShared(somchai, …)` ไม่เปลี่ยนของ jane
+- [x] `shared: boolean("shared").notNull().default(false)` แล้ว `npm run db:generate -- --name profile_shared`
+- [x] `npm run test:db` ผ่าน แล้ว commit
 
 ### Task 2: ปุ่มแชร์
 
@@ -55,16 +55,16 @@
 
 **Consumes:** `setShared`, `getOwn` · **Produces:** `setSharing(shownTo: string, shared: boolean): Promise<{ error?: string }>`
 
-- [ ] test ที่ fail ของ action: ไม่มี session, คนละบัญชี, `shared` ที่ไม่ใช่ boolean ไม่เรียก `setShared`
-- [ ] e2e ที่ fail: ผู้ชมได้ 404 ก่อนแชร์, 200 หลังแชร์, 404 หลังหยุดแชร์; ข้อ back ใน Review Focus; จอ 390px ไม่ scroll แนวนอน
-- [ ] หน้า `/u/[slug]` ลอง `getOwn` ของผู้ที่ login ก่อน ถ้า slug ตรงหรือ uuid ตรงแสดงแถบเจ้าของ ไม่อย่างนั้นใช้ `getPublic`
-- [ ] หน้าแรกบอกสถานะ "ส่วนตัว" หรือ "แชร์อยู่" แทนข้อความเดิมใน PR 8
-- [ ] ทุก test ผ่าน แล้ว commit
+- [x] test ที่ fail ของ action: ไม่มี session, คนละบัญชี, `shared` ที่ไม่ใช่ boolean ไม่เรียก `setShared`
+- [x] e2e ที่ fail: ผู้ชมได้ 404 ก่อนแชร์, 200 หลังแชร์, 404 หลังหยุดแชร์; ข้อ back ใน Review Focus; จอ 390px ไม่ scroll แนวนอน
+- [x] หน้า `/u/[slug]` ลอง `getOwn` ของผู้ที่ login ก่อน ถ้า slug ตรงหรือ uuid ตรงแสดงแถบเจ้าของ ไม่อย่างนั้นใช้ `getPublic`
+- [x] หน้าแรกบอกสถานะ "ส่วนตัว" หรือ "แชร์อยู่" แทนข้อความเดิมใน PR 8
+- [x] ทุก test ผ่าน แล้ว commit
 
 ### Task 3: เอกสารและตรวจซ้ำ
 
-- [ ] แก้ README, AGENTS.md และ spec ให้ตรง
-- [ ] `npm run check`, `test:db`, `test:e2e`, agent `automate` แล้ว `tester`
+- [x] แก้ README, AGENTS.md และ spec ให้ตรง
+- [x] `npm run check`, `test:db`, `test:e2e`, agent `automate` แล้ว `tester`
 
 ## หลัง merge
 

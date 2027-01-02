@@ -336,6 +336,39 @@ test("a failed change says so, and trying again works", async ({ page, context }
   await expect(page.getByText("ยังไม่แน่ใจว่าเปลี่ยนแล้วหรือไม่")).toHaveCount(0);
 });
 
+// The second click of an impatient person lands after the first one is saved, where the next button now is.
+for (const { from, to } of [
+  { from: "แชร์หน้านี้", to: "หยุดแชร์" },
+  { from: "หยุดแชร์", to: "แชร์หน้านี้" },
+]) {
+  test(`pressing "${from}" twice does not undo it`, async ({ page, context }) => {
+    await signInAsNewUser(context);
+    await createProfile(page, "Jane Doe");
+    if (from === "หยุดแชร์") await share(page);
+    const box = (await page.getByRole("button", { name: from }).boundingBox())!;
+    for (const part of [0.1, 0.5, 0.9]) {
+      await page.mouse.click(box.x + box.width * part, box.y + box.height / 2);
+      await expect(page.getByRole("button", { name: to })).toBeVisible();
+      await page.waitForTimeout(300); // long enough for a wrong change to be saved
+    }
+    await expect(page.getByRole("button", { name: to })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: to })).toBeVisible();
+  });
+}
+
+test("sharing with the keyboard keeps the place on the page, and a second Enter does not undo it", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  await createProfile(page, "Jane Doe");
+  await page.getByRole("button", { name: "แชร์หน้านี้" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("ทุกคนที่มีลิงก์เปิดดูได้")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "หยุดแชร์" })).toBeFocused();
+});
+
 for (const shared of [false, true]) {
   test(`going back after signing out from a ${shared ? "shared" : "private"} profile`, async ({ page, context }) => {
     await signInAsNewUser(context);
