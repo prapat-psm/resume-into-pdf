@@ -57,10 +57,13 @@ test("a profile opens for a visitor, without the email", async ({ page, context,
   await visitor.close();
 });
 
-test("a new upload replaces the profile and keeps the link", async ({ page, context }) => {
+test("a new upload replaces the profile, and the old link leads to the new one", async ({ page, context }) => {
   await signInAsNewUser(context);
   const first = await createProfile(page, "Jane Doe");
-  expect(await createProfile(page, "Janet Smith")).toBe(first);
+  const next = await createProfile(page, "Janet Smith");
+  expect(next).toBe(first.replace("jane-doe", "janet-smith"));
+  await page.goto(first);
+  await expect(page).toHaveURL(next);
   await page.goto("/");
   await page.getByRole("link", { name: "เปิดหน้าโปรไฟล์" }).click();
   await expect(page.getByRole("heading", { name: "Janet Smith" })).toBeVisible();

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { keywordLabel } from "@/lib/keyword-label";
 import { groupByCategory } from "@/lib/keywords";
 import { profileStore } from "@/lib/profile-store";
@@ -16,8 +16,9 @@ export async function generateMetadata({ params }: PageProps<"/u/[slug]">): Prom
 }
 
 export default async function ProfilePage({ params }: PageProps<"/u/[slug]">) {
-  // getPublic gives out only the name, the position and the skills, never the email.
-  const { name, position, skills } = await loadProfile(params);
+  // getPublic gives out only the name, the position, the skills and the link, never the email.
+  const { name, position, skills, slug } = await loadProfile(params);
+  if (slug !== (await params).slug) redirect(`/u/${slug}`); // the name or the position changed
 
   return (
     <main className="mx-auto max-w-4xl px-5 py-10 md:py-20">

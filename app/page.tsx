@@ -44,7 +44,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               >
                 เปิดหน้าโปรไฟล์
               </Link>
-              <p className="text-sm text-muted-foreground">อัปโหลดใหม่จะแทนที่ข้อมูลเดิม ลิงก์เดิมยังใช้ได้</p>
+              <p className="text-sm text-muted-foreground">อัปโหลดใหม่จะแทนที่ข้อมูลเดิม ลิงก์จะเปลี่ยนตามชื่อกับตำแหน่ง และลิงก์เดิมจะพาไปลิงก์ใหม่</p>
             </section>
           )}
           <ResumeForm accountId={user.id} />
