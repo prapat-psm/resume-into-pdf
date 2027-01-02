@@ -1,10 +1,10 @@
-import { eq, like, type SQL, sql } from "drizzle-orm";
+import { and, eq, like, type SQL, sql } from "drizzle-orm";
 import { db } from "./db";
 import { safeDatabaseError } from "./db/error";
 import { profile, user } from "./db/schema";
 import type { ProfileDraft } from "./parse";
 
-export type Profile = ProfileDraft & { slug: string };
+export type Profile = ProfileDraft & { slug: string; shared: boolean };
 export type PublicProfile = Pick<Profile, "name" | "position" | "skills" | "slug">;
 
 const toWords = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -30,9 +30,9 @@ async function run<T>(query: PromiseLike<T>): Promise<T> {
  * The only place that reads and writes profiles. Nothing in the database checks who is asking, so everything
  * except getPublic takes the owner first, and the owner must come from getUserId.
  */
-export function createProfileStore(database: Pick<typeof db, "select" | "insert" | "delete">) {
+export function createProfileStore(database: Pick<typeof db, "select" | "insert" | "update" | "delete">) {
   return {
-    /** One profile per account: saving again replaces it. The words in the link change, the uuid stays. */
+    /** One profile per account: saving again replaces it. The words in the link change, the uuid and shared stay. */
     async save(ownerId: string, { name, position, email, skills }: ProfileDraft): Promise<{ slug: string }> {
       const fields = { name, position, email, skills, updatedAt: new Date() };
       const words = toLinkWords(name, position);
@@ -58,11 +58,16 @@ export function createProfileStore(database: Pick<typeof db, "select" | "insert"
             email: profile.email,
             skills: profile.skills,
             slug: profile.slug,
+            shared: profile.shared,
           })
           .from(profile)
           .where(eq(profile.ownerId, ownerId)),
       );
       return own ?? null;
+    },
+
+    async setShared(ownerId: string, shared: boolean): Promise<void> {
+      await run(database.update(profile).set({ shared }).where(eq(profile.ownerId, ownerId)));
     },
 
     /** Removes the person, not only the profile: the database then removes all that belongs to them. */
@@ -71,7 +76,7 @@ export function createProfileStore(database: Pick<typeof db, "select" | "insert"
     },
 
     /**
-     * For anyone with the link, so it never selects the email. The uuid decides, so a link with the words of an
+     * For anyone with the link, so it finds only shared profiles and never selects the email. The uuid decides, so a link with the words of an
      * earlier name still works, and the slug in the answer is the current one.
      */
     async getPublic(slug: string): Promise<PublicProfile | null> {
@@ -81,7 +86,7 @@ export function createProfileStore(database: Pick<typeof db, "select" | "insert"
           database
             .select({ name: profile.name, position: profile.position, skills: profile.skills, slug: profile.slug })
             .from(profile)
-            .where(where),
+            .where(and(eq(profile.shared, true), where)),
         );
       const [found] = await find(eq(profile.slug, slug));
       if (found) return found;

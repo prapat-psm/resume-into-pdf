@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const { store, session, redirect, revalidatePath } = vi.hoisted(() => ({
-  store: { save: vi.fn(async () => ({ slug: "jane-abc123" })), removeAccount: vi.fn() },
+  store: { save: vi.fn(async () => ({ slug: "jane-abc123" })), removeAccount: vi.fn(), setShared: vi.fn() },
   session: { userId: "jane-id" as string | null },
   redirect: vi.fn(),
   revalidatePath: vi.fn(),
@@ -11,7 +11,7 @@ vi.mock("@/lib/profile-store", () => ({ profileStore: store }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect }));
 
-import { createProfile, deleteAccount } from "./actions";
+import { createProfile, deleteAccount, setSharing } from "./actions";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -127,4 +127,19 @@ it("saves the position without control characters, and refuses one that is too l
   const tooLong = form("Jane", "jane@example.com", [], "a".repeat(81));
   expect((await createProfile("jane-id", {}, tooLong)).error).toBe("ตำแหน่งงานยาวเกิน 80 ตัวอักษร");
   expect(store.save).toHaveBeenCalledTimes(1);
+});
+
+it.each([true, false])("sets sharing of the signed-in account to %j", async (shared) => {
+  expect(await setSharing("jane-id", shared)).toEqual({});
+  expect(store.setShared).toHaveBeenCalledWith("jane-id", shared);
+  expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+});
+
+it("does not change sharing without a session, for another account, or to something that is not a boolean", async () => {
+  expect((await setSharing("jane-id", "true" as never)).error).toBeTruthy();
+  session.userId = "somchai-id";
+  expect((await setSharing("jane-id", true)).error).toContain("บัญชีอื่น");
+  session.userId = null;
+  expect((await setSharing("jane-id", true)).error).toContain("หมดเวลาเข้าสู่ระบบ");
+  expect(store.setShared).not.toHaveBeenCalled();
 });

@@ -17,7 +17,7 @@ beforeEach(async () => {
 it("saves and reads back a profile", async () => {
   const { slug } = await profileStore.save(jane, draft);
   expect(slug).toMatch(new RegExp(`^jane-doe-senior-frontend-developer-${UUID}$`));
-  expect(await profileStore.getOwn(jane)).toEqual({ ...draft, slug });
+  expect(await profileStore.getOwn(jane)).toEqual({ ...draft, slug, shared: false });
 });
 
 it("has nothing before the first save", async () => {
@@ -31,6 +31,7 @@ it.each([
 ])("makes a safe link for %j, %j", async (name, position, words) => {
   const { slug } = await profileStore.save(jane, { ...draft, name, position });
   expect(slug).toMatch(new RegExp(`^${words}-${UUID}$`));
+  await profileStore.setShared(jane, true);
   expect(await profileStore.getPublic(slug)).toMatchObject({ name, position });
 });
 
@@ -39,7 +40,8 @@ it("replaces the profile and puts the new name and position in its link", async 
   const next = { name: "Janet", position: "Team Lead", email: "janet@example.com", skills: [] };
   const { slug } = await profileStore.save(jane, next);
   expect(slug).toBe(`janet-team-lead-${first.slice(-36)}`);
-  expect(await profileStore.getOwn(jane)).toEqual({ ...next, slug });
+  expect(await profileStore.getOwn(jane)).toEqual({ ...next, slug, shared: false });
+  await profileStore.setShared(jane, true);
   // A link that was shared before still leads to the same person.
   expect(await profileStore.getPublic(first)).toEqual({ name: "Janet", position: "Team Lead", skills: [], slug });
 });
@@ -50,6 +52,7 @@ it("gives a link from before the uuid a new one on the next save", async () => {
   await db.update(profile).set({ slug: old }).where(eq(profile.ownerId, jane));
   const { slug } = await profileStore.save(jane, draft);
   expect(slug).toMatch(new RegExp(`^jane-doe-senior-frontend-developer-${UUID}$`));
+  await profileStore.setShared(jane, true);
   expect(await profileStore.getPublic(slug)).toMatchObject({ name: "Jane Doe", slug });
   expect(await profileStore.getPublic(old)).toBeNull();
 });
@@ -61,12 +64,45 @@ it("gives one link when several tabs save at once", async () => {
 
 it("shows a visitor the name, position, skills and link only", async () => {
   const { slug } = await profileStore.save(jane, draft);
+  await profileStore.setShared(jane, true);
   expect(await profileStore.getPublic(slug)).toEqual({
     name: "Jane Doe",
     position: "Senior Frontend Developer",
     skills: ["React"],
     slug,
   });
+});
+
+it("shows a profile to visitors only while its owner shares it", async () => {
+  const { slug: first } = await profileStore.save(jane, draft);
+  const { slug } = await profileStore.save(jane, { ...draft, name: "Janet" });
+  const seen = async () => [await profileStore.getPublic(slug), await profileStore.getPublic(first)];
+  expect(await seen()).toEqual([null, null]);
+
+  await profileStore.setShared(jane, true);
+  expect(await seen()).toMatchObject([{ slug }, { slug }]);
+  expect((await profileStore.getOwn(jane))?.shared).toBe(true);
+
+  await profileStore.setShared(jane, false);
+  expect(await seen()).toEqual([null, null]);
+});
+
+it.each([true, false])("keeps shared = %j when the profile is saved again", async (shared) => {
+  await profileStore.save(jane, draft);
+  await profileStore.setShared(jane, shared);
+  await profileStore.save(jane, draft);
+  expect((await profileStore.getOwn(jane))?.shared).toBe(shared);
+});
+
+it("shares and hides only the profile of the given account", async () => {
+  const somchai = (await newAccount()).id;
+  await profileStore.save(jane, draft);
+  await profileStore.save(somchai, draft);
+  await profileStore.setShared(somchai, true);
+  expect((await profileStore.getOwn(jane))?.shared).toBe(false);
+  await profileStore.setShared(jane, true);
+  await profileStore.setShared(somchai, false);
+  expect((await profileStore.getOwn(jane))?.shared).toBe(true);
 });
 
 // No access rules in the database stand behind the code, so this is the test that matters most.
@@ -77,11 +113,11 @@ it("keeps two accounts apart", async () => {
 
   const other = await profileStore.save(somchai, { ...draft, name: "Somchai" });
   expect(other.slug).not.toBe(slug);
-  expect(await profileStore.getOwn(jane)).toEqual({ ...draft, slug });
+  expect(await profileStore.getOwn(jane)).toEqual({ ...draft, slug, shared: false });
 
   await profileStore.removeAccount(somchai);
   expect(await profileStore.getOwn(somchai)).toBeNull();
-  expect(await profileStore.getOwn(jane)).toEqual({ ...draft, slug });
+  expect(await profileStore.getOwn(jane)).toEqual({ ...draft, slug, shared: false });
 });
 
 it("removes everything kept about the account, and only that account", async () => {
@@ -90,6 +126,7 @@ it("removes everything kept about the account, and only that account", async () 
     await db.insert(account).values({ id: userId, userId, accountId: userId, providerId: "google" });
   }
   const { slug } = await profileStore.save(jane, draft);
+  await profileStore.setShared(jane, true);
   await profileStore.removeAccount(jane);
   expect(await profileStore.getOwn(jane)).toBeNull();
   expect(await profileStore.getPublic(slug)).toBeNull();
