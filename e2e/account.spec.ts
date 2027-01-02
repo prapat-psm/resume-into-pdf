@@ -170,6 +170,23 @@ test("signs out", async ({ page, context }) => {
   await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
 });
 
+test("going back after signing out shows the public profile, and nothing of the account", async ({ page, context }) => {
+  await signInAsNewUser(context);
+  const url = await createProfile(page, "Jane Doe");
+  await page.goto("/");
+  await expect(page.getByText("ทุกคนที่มีลิงก์เปิดดูได้ แม้คุณออกจากระบบแล้ว")).toBeVisible();
+  await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+  await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(url);
+  await expect(page.getByRole("heading", { name: "Jane Doe" })).toBeVisible();
+  expect(await page.content()).not.toContain("@example.com");
+  await page.evaluate(() => history.back());
+  await expect(page.getByRole("button", { name: "เข้าสู่ระบบด้วย Google" })).toBeVisible();
+  expect(await page.content()).not.toContain("@example.com");
+});
+
 test("backing out of a delete keeps the profile", async ({ page, context }) => {
   await signInAsNewUser(context);
   const mine = await createProfile(page, "Jane Doe");

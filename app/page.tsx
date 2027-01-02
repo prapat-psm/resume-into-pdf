@@ -44,6 +44,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               >
                 เปิดหน้าโปรไฟล์
               </Link>
+              <p className="text-sm">ทุกคนที่มีลิงก์เปิดดูได้ แม้คุณออกจากระบบแล้ว</p>
               <p className="text-sm text-muted-foreground">
                 อัปโหลดใหม่จะแทนที่ข้อมูลเดิม{" "}
                 {oldLinkWillRedirect(profile.slug)
