@@ -8,11 +8,12 @@ import { KEYWORDS } from "@/lib/keywords";
 import { profileStore } from "@/lib/profile-store";
 import { CONTROL } from "@/lib/thai";
 
+const cleanText = z.string().transform((text) => text.replace(CONTROL, "").trim());
+
 const Draft = z.object({
-  name: z
-    .string()
-    .transform((name) => name.replace(CONTROL, "").trim())
+  name: cleanText
     .pipe(z.string().regex(/\p{L}/u, "กรุณากรอกชื่อ").max(80, "ชื่อยาวเกิน 80 ตัวอักษร")),
+  position: cleanText.pipe(z.string().max(80, "ตำแหน่งงานยาวเกิน 80 ตัวอักษร")),
   email: z.email("อีเมลไม่ถูกต้อง").max(254, "อีเมลยาวเกิน 254 ตัวอักษร"),
   skills: z.array(z.enum(KEYWORDS.map(({ en }) => en), "มีทักษะที่ระบบไม่รู้จัก")),
 });
@@ -33,6 +34,7 @@ export async function createProfile(
 
   const draft = Draft.safeParse({
     name: form.get("name"),
+    position: form.get("position"),
     email: form.get("email"),
     skills: form.getAll("skills"),
   });

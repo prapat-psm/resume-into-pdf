@@ -6,7 +6,8 @@ import { db } from "./db";
 import { account, session, user } from "./db/schema";
 import { createProfileStore, profileStore } from "./profile-store";
 
-const draft = { name: "Jane Doe", email: "jane@example.com", skills: ["React"] };
+const UUID = "[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}";
+const draft = { name: "Jane Doe", position: "Senior Frontend Developer", email: "jane@example.com", skills: ["React"] };
 
 let jane: string;
 beforeEach(async () => {
@@ -15,7 +16,7 @@ beforeEach(async () => {
 
 it("saves and reads back a profile", async () => {
   const { slug } = await profileStore.save(jane, draft);
-  expect(slug).toMatch(/^jane-doe-[a-f0-9]{16}$/);
+  expect(slug).toMatch(new RegExp(`^jane-doe-senior-frontend-developer-${UUID}$`));
   expect(await profileStore.getOwn(jane)).toEqual({ ...draft, slug });
 });
 
@@ -23,13 +24,19 @@ it("has nothing before the first save", async () => {
   expect(await profileStore.getOwn(jane)).toBeNull();
 });
 
-it("uses a safe slug for a Thai name", async () => {
-  expect((await profileStore.save(jane, { ...draft, name: "สมชาย ใจดี" })).slug).toMatch(/^user-[a-f0-9]{16}$/);
+it.each([
+  ["สมชาย ใจดี", "Developer", "user-developer"],
+  ["Jane Doe", "", "jane-doe"],
+  ["Jane Doe", "นักพัฒนา", "jane-doe"],
+])("makes a safe link for %j, %j", async (name, position, words) => {
+  const { slug } = await profileStore.save(jane, { ...draft, name, position });
+  expect(slug).toMatch(new RegExp(`^${words}-${UUID}$`));
+  expect(await profileStore.getPublic(slug)).toMatchObject({ name, position });
 });
 
 it("replaces the profile and keeps its link", async () => {
   const { slug } = await profileStore.save(jane, draft);
-  const next = { name: "Janet", email: "janet@example.com", skills: [] };
+  const next = { name: "Janet", position: "", email: "janet@example.com", skills: [] };
   expect((await profileStore.save(jane, next)).slug).toBe(slug);
   expect(await profileStore.getOwn(jane)).toEqual({ ...next, slug });
 });
@@ -39,9 +46,13 @@ it("gives one link when several tabs save at once", async () => {
   expect(new Set(saved.map(({ slug }) => slug)).size).toBe(1);
 });
 
-it("shows a visitor the name and skills only", async () => {
+it("shows a visitor the name, position and skills only", async () => {
   const { slug } = await profileStore.save(jane, draft);
-  expect(await profileStore.getPublic(slug)).toEqual({ name: "Jane Doe", skills: ["React"] });
+  expect(await profileStore.getPublic(slug)).toEqual({
+    name: "Jane Doe",
+    position: "Senior Frontend Developer",
+    skills: ["React"],
+  });
 });
 
 // No access rules in the database stand behind the code, so this is the test that matters most.

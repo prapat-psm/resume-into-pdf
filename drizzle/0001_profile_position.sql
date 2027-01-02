@@ -1,0 +1,2 @@
+ALTER TABLE "profile" ADD COLUMN "position" text DEFAULT '' NOT NULL;--> statement-breakpoint
+ALTER TABLE "profile" ADD CONSTRAINT "profile_position_length" CHECK (char_length("profile"."position") <= 80);

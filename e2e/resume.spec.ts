@@ -15,8 +15,10 @@ async function upload(page: Page, lines: string[]) {
 }
 
 test("upload, correct the draft, get a profile without the email", async ({ page }) => {
-  await upload(page, ["RESUME", "Jane Doe", "jane@example.com", "React Native, Docker, Leadership"]);
+  await upload(page, ["RESUME", "S E N I O R  F R O N T E N D  D E V E L O P E R", "Jane Doe", "jane@example.com", "React Native, Docker, Leadership"]);
   await expect(page.getByLabel("ชื่อ")).toHaveValue("Jane Doe");
+  await expect(page.getByLabel("ตำแหน่งงาน")).toHaveValue("SENIOR FRONTEND DEVELOPER");
+  await page.getByLabel("ตำแหน่งงาน").fill("Senior Frontend Developer");
 
   await page.getByRole("checkbox", { name: "Docker" }).uncheck();
   await page.getByText("เพิ่มทักษะที่ระบบไม่พบ").click();
@@ -24,8 +26,9 @@ test("upload, correct the draft, get a profile without the email", async ({ page
   await page.getByText("เพิ่มทักษะที่ระบบไม่พบ").click();
   await page.getByRole("button", { name: "สร้างหน้าโปรไฟล์" }).click();
 
-  await expect(page).toHaveURL(/\/u\/jane-doe-[a-f0-9]{16}$/);
+  await expect(page).toHaveURL(/\/u\/jane-doe-senior-frontend-developer-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
   await expect(page.getByRole("heading", { name: "Jane Doe" })).toBeVisible();
+  await expect(page.getByText("Senior Frontend Developer", { exact: true })).toBeVisible();
   for (const skill of ["React Native", "ภาวะผู้นำ", "Figma"]) {
     await expect(page.getByText(skill, { exact: true })).toBeVisible();
   }

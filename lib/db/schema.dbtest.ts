@@ -23,6 +23,7 @@ const code = (value: string) => ({ cause: expect.objectContaining({ code: value 
 it.each([
   ["an empty name", { name: "" }],
   ["a name over 80 characters", { name: "ก".repeat(81) }],
+  ["a position over 80 characters", { position: "a".repeat(81) }],
   ["an email over 254 characters", { email: "a".repeat(255) }],
   ["more than 100 skills", { skills: Array(101).fill("React") }],
 ])("refuses %s", async (_, change) => {

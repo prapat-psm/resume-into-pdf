@@ -1,0 +1,34 @@
+const JOBS =
+  "developer programmer engineer architect designer tester analyst scientist administrator manager director " +
+  "supervisor lead coordinator consultant specialist executive officer assistant accountant recruiter marketer " +
+  "writer teacher nurse secretary intern";
+const BEFORE_JOBS =
+  "senior junior middle principal staff chief head associate frontend backend fullstack front back full end stack " +
+  "software hardware web mobile android ios app application cloud devops platform network system systems security " +
+  "database data machine learning ai ui ux product project program graphic visual creative digital marketing " +
+  "content sales account business customer service support operations human resources hr finance quality " +
+  "assurance qa test research and of";
+// Thai names can start with นัก too, so the jobs are spelled out.
+const THAI_JOB =
+  /^(?:นัก(?:พัฒนา|ออกแบบ|วิเคราะห์|การตลาด|บัญชี|เขียน|วิจัย|วิทยาศาสตร์)|วิศวกร|โปรแกรมเมอร์|ดีไซเนอร์|สถาปนิก|ผู้จัดการ|ผู้ช่วย|ผู้อำนวยการ|ผู้ประสานงาน|ผู้เชี่ยวชาญ|ผู้ดูแลระบบ|หัวหน้า|พนักงาน|เจ้าหน้าที่|ที่ปรึกษา|เลขานุการ|พยาบาล)/;
+
+const JOB = new RegExp(`\\b(?:${JOBS.replaceAll(" ", "|")})\\b`, "i");
+// Longest first, so "frontend" is not read as "front end".
+const TITLE_WORD = new RegExp(
+  `${BEFORE_JOBS} ${JOBS}`
+    .split(" ")
+    .sort((a, b) => b.length - a.length)
+    .join("|"),
+  "gi",
+);
+
+/** Says whether a short text names a job. A sentence can name one as well, so it may not be long. */
+export function isJobTitle(text: string): boolean {
+  return THAI_JOB.test(text) || (JOB.test(text) && text.split(/\s+/).length <= 6);
+}
+
+/** Puts the spaces back in "SENIORDEVELOPER". Text with a word that is not in the lists stays as it is. */
+export function splitJobTitle(text: string): string {
+  const words = text.match(TITLE_WORD) ?? [];
+  return words.join("") === text ? words.join(" ") : text;
+}

@@ -18,9 +18,10 @@ beforeEach(() => {
   session.userId = "jane-id";
 });
 
-function form(name: string, email: string, skills = ["React"]) {
+function form(name: string, email: string, skills = ["React"], position = "") {
   const data = new FormData();
   data.set("name", name);
+  data.set("position", position);
   data.set("email", email);
   for (const skill of skills) data.append("skills", skill);
   return data;
@@ -33,7 +34,12 @@ it("rejects invalid input without saving", async () => {
 
 it("saves and redirects to the profile", async () => {
   await createProfile("jane-id", {}, form("Jane", "jane@example.com"));
-  expect(store.save).toHaveBeenCalledWith("jane-id", { name: "Jane", email: "jane@example.com", skills: ["React"] });
+  expect(store.save).toHaveBeenCalledWith("jane-id", {
+    name: "Jane",
+    position: "",
+    email: "jane@example.com",
+    skills: ["React"],
+  });
   expect(revalidatePath).toHaveBeenCalledWith("/");
   expect(redirect).toHaveBeenCalledWith("/u/jane-abc123");
 });
@@ -45,7 +51,12 @@ it("rejects a skill that is not in the dictionary", async () => {
 
 it("saves a profile with no skills", async () => {
   await createProfile("jane-id", {}, form("Jane", "jane@example.com", []));
-  expect(store.save).toHaveBeenCalledWith("jane-id", { name: "Jane", email: "jane@example.com", skills: [] });
+  expect(store.save).toHaveBeenCalledWith("jane-id", {
+    name: "Jane",
+    position: "",
+    email: "jane@example.com",
+    skills: [],
+  });
 });
 
 it("asks to sign in again when the session has ended", async () => {
@@ -100,4 +111,13 @@ it("does not save or delete when another account has signed in since the page wa
   expect(store.save).not.toHaveBeenCalled();
   expect(store.removeAccount).not.toHaveBeenCalled();
   expect(redirect).not.toHaveBeenCalled();
+});
+
+it("saves the position without control characters, and refuses one that is too long", async () => {
+  await createProfile("jane-id", {}, form("Jane", "jane@example.com", [], " Develo\u0000per "));
+  expect(store.save).toHaveBeenCalledWith("jane-id", expect.objectContaining({ position: "Developer" }));
+
+  const tooLong = form("Jane", "jane@example.com", [], "a".repeat(81));
+  expect((await createProfile("jane-id", {}, tooLong)).error).toBe("ตำแหน่งงานยาวเกิน 80 ตัวอักษร");
+  expect(store.save).toHaveBeenCalledTimes(1);
 });
