@@ -18,7 +18,9 @@ const NAME_LABEL = /^(?:ชื่อ(?:\s*-\s*(?:นาม)?สกุล)?|full 
 
 const POSITION_LABEL = /^(?:position|job title|title|ตำแหน่ง(?:งาน)?)(?:\s*:\s*|\s+)/i;
 // A comma is left out, because it is how a place looks: "Chiang Mai, Thailand".
-const LIKE_NAME = /^[\p{L}\p{M}.'-]+(?: [\p{L}\p{M}.'-]+){1,3}$/u;
+const LIKE_NAME = /^[\p{L}\p{M}.'’-]+(?: [\p{L}\p{M}.'’-]+){1,3}$/u;
+// A nickname or a degree: "Jane Doe (Jay)", "Jane Doe, MBA".
+const AFTER_NAME = /\(.*\)|,\s*(?:MBA|Ph\.?D|PMP|CPA|M\.?Sc|B\.?Sc)\b.*/i;
 const BESIDE_POSITION = /\s*[|•·–—,]\s*|\s+-\s+/;
 
 function isHeading(line: string): boolean {
@@ -27,7 +29,7 @@ function isHeading(line: string): boolean {
 }
 
 function looksLikeName(line: string): boolean {
-  return NAME_LABEL.test(line) || LIKE_NAME.test(line.replace(/\(.*\)/, "").split(/[|•·]/)[0].trim());
+  return NAME_LABEL.test(line) || LIKE_NAME.test(line.replace(AFTER_NAME, "").split(/[|•·–—]/)[0].trim());
 }
 
 function isShortText(text: string): boolean {

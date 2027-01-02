@@ -14,7 +14,7 @@ const THAI_JOB =
 
 const SENTENCE = /\b(?:i|am|is|are|was|by|to|my|with|who)\b/i;
 // "An employee who is ..." ที่ alone is no sign, because it is inside many words.
-const THAI_SENTENCE = /ที่(?:ขยัน|พร้อม|มี|เป็น|ต้องการ|สามารถ|ชอบ|รัก|สนใจ)/;
+const THAI_SENTENCE = /(?<!หน้า|พื้น|สถาน)ที่(?:ขยัน|พร้อม|มี|เป็น|ต้องการ|สามารถ|ชอบ|รัก(?!ษา)|สนใจ)/;
 const JOB = new RegExp(`\\b(?:${JOBS.replaceAll(" ", "|")})\\b`, "i");
 const TITLE_WORDS = `${BEFORE_JOBS} ${JOBS}`.split(" ");
 // Longest first, so "frontend" is not read as "front end".

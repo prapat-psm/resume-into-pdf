@@ -183,7 +183,14 @@ it.each(["ประสบการณ์การทำงาน", "EXPERIENCES"
   },
 );
 
-it.each(["ผู้จัดการฝ่ายท่องเที่ยว", "เจ้าหน้าที่ที่ดิน", "ผู้ดูแลระบบสถานที่"])("reads %s, which has ที่ in it", (position) => {
+it.each([
+  "ผู้จัดการฝ่ายท่องเที่ยว",
+  "เจ้าหน้าที่ที่ดิน",
+  "ผู้ดูแลระบบสถานที่",
+  "เจ้าหน้าที่รักษาความปลอดภัย",
+  "ผู้ช่วยที่รักษาการผู้จัดการ",
+  "ผู้จัดการพื้นที่มีนบุรี",
+])("reads %s, which has ที่ in it", (position) => {
   expect(parseResume(`${position}\nสมชาย ใจดี`)).toMatchObject({ name: "สมชาย ใจดี", position });
 });
 
@@ -192,6 +199,16 @@ it.each([
   ["ชื่อ: สมชาย ใจดี", "สมชาย ใจดี"],
   ["สมชาย ใจดี (ชาย)", "สมชาย ใจดี (ชาย)"],
   ["Jane Doe | Bangkok", "Jane Doe | Bangkok"],
+  ["Jane Doe – Bangkok", "Jane Doe – Bangkok"],
+  ["Jane Doe, MBA", "Jane Doe, MBA"],
+  ["Jane O’Brien", "Jane O’Brien"],
 ])("reads the name from %s below an unknown title", (line, name) => {
   expect(parseResume(`Blockchain Developer\n${line}`)).toMatchObject({ name, position: "Blockchain Developer" });
 });
+
+it.each(["พนักงานที่ขยันและพร้อมเรียนรู้", "นักพัฒนาที่รักการเรียนรู้", "เจ้าหน้าที่ที่มีประสบการณ์"])(
+  "does not read the sentence %s as a position",
+  (sentence) => {
+    expect(parseResume(`สมชาย ใจดี\n${sentence}`)).toMatchObject({ name: "สมชาย ใจดี", position: "" });
+  },
+);
